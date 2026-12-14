@@ -307,6 +307,12 @@ let freeStartLocal = CGRect(x: 300, y: 100, width: 800, height: 500)
         #expect(FrameGeometry.refit(four, to: .free, in: TestDisplays.main) == four)
     }
 
+    @Test func switchingToFreeLiftsATinyRectToTheFloorOnTheOldCentre() {
+        // 100x100 at (500, 300): centre (550, 350) -> 360x360 at (370, 170).
+        let result = FrameGeometry.refit(CGRect(x: 500, y: 300, width: 100, height: 100), to: .free, in: TestDisplays.main)
+        #expect(result == CGRect(x: 370, y: 170, width: 360, height: 360))
+    }
+
     @Test func freeToSixteenNineKeepsCentreAndHeightOnTheStep() {
         // 1000x700 at (50, 60): centre (550, 410); height 700 -> k = round(700/9) = 78 -> 1248x702 at x = -74, shifted inside.
         let result = FrameGeometry.refit(CGRect(x: 50, y: 60, width: 1000, height: 700), to: .sixteenNine, in: TestDisplays.main)

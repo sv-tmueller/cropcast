@@ -354,16 +354,25 @@ let fourThreeStartLocal = CGRect(x: 300, y: 100, width: 800, height: 600)
         #expect(result == CGRect(x: 100, y: 100, width: 1280, height: 720))
     }
 
-    @Test func tooWideAFrameShrinksToTheLargestFitAndStaysInside() {
-        // 1440x1080 at (100, 20) becomes 1920x1080 centred at (820, 560), then shrinks to k = 112 and is shifted inside.
+    @Test func tooWideAFrameShrinksToTheLargestFitOnTheOldCentre() {
+        // 1440x1080 at (100, 20): centre (820, 560), height 1080 -> k = 120, limited to 112 -> 1792x1008.
+        // Centred: x = floor(820 - 896) = -76, shifted inside to 0; y = floor(560 - 504) = 56.
         let result = FrameGeometry.refit(CGRect(x: 100, y: 20, width: 1440, height: 1080), to: .sixteenNine, in: TestDisplays.main)
-        #expect(result == CGRect(x: 0, y: 20, width: 1792, height: 1008))
+        #expect(result == CGRect(x: 0, y: 56, width: 1792, height: 1008))
     }
 
-    @Test func fourThreeFloorWinsOverASmallHeight() {
-        // Free 400x400 at (500, 300): centre (700, 500), 532x399 would be below 640x480.
+    @Test func fourThreeFloorKeepsTheOldCentre() {
+        // Free 400x400 at (500, 300): centre (700, 500); k = round(400/3) = 133 is lifted to 160 -> 640x480.
+        // Centred: x = 700 - 320 = 380, y = 500 - 240 = 260.
         let result = FrameGeometry.refit(CGRect(x: 500, y: 300, width: 400, height: 400), to: .fourThree, in: TestDisplays.main)
-        #expect(result == CGRect(x: 434, y: 300, width: 640, height: 480))
+        #expect(result == CGRect(x: 380, y: 260, width: 640, height: 480))
+    }
+
+    @Test func sixteenNineFloorKeepsTheOldCentre() {
+        // 640x360 at (100, 100) is 16:9 at the floor; 4:3 lifts it to 640x480 on the same centre (420, 280).
+        let four = FrameGeometry.refit(CGRect(x: 100, y: 100, width: 640, height: 360), to: .fourThree, in: TestDisplays.main)
+        // k = round(360/3) = 120 -> 160 (floor): 640x480, x = 420 - 320 = 100, y = floor(280 - 240) = 40.
+        #expect(four == CGRect(x: 100, y: 40, width: 640, height: 480))
     }
 
     @Test func switchingToTheSameShapeChangesNothing() {

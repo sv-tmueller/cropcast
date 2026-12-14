@@ -110,9 +110,10 @@ struct RegionFrameDemo {
         print("windowNumbers: \(overlay.windowNumbers)")
         print("shape: \(shape.rawValue)")
 
+        // The shape first: the overlay ignores shape changes while live.
+        overlay.shape = shape
         if options.live { overlay.style = .live }
         if options.locked { overlay.isLocked = true }
-        overlay.shape = shape
         overlay.show(on: displayID)
         if let preset = options.preset {
             overlay.apply(preset: preset, on: displayID)

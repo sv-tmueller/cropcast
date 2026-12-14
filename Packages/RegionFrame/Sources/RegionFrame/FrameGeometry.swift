@@ -51,19 +51,28 @@ enum FrameGeometry {
     }
 
     /// Switches `rect` to `shape`: keeps its centre and height, recomputes the
-    /// width on the shape's steps, then clamps (shrinking if needed). `.free`
-    /// keeps the rect and only clamps it. A rect that already has the shape
-    /// comes back unchanged.
+    /// width on the shape's steps, limited to the shape's floor and the display,
+    /// and only then shifts the result inside the display. `.free` keeps the
+    /// rect's sides, limited the same way, on the old centre. A rect that already
+    /// has the shape comes back unchanged.
     static func refit(_ rect: CGRect, to shape: RegionShape, in display: CGRect) -> CGRect {
-        let rect = sanitized(rect, in: wholeBounds(of: display))
-        guard let ratio = shape.ratio else { return clamp(rect, to: display, shape: shape) }
-        let k = max(1, wholeCount((rect.height / CGFloat(ratio.h)).rounded()))
-        let size = frameSize(of: ratio, k: k)
+        let bounds = wholeBounds(of: display)
+        let rect = sanitized(rect, in: bounds)
+        let size: CGSize
+        if let ratio = shape.ratio {
+            let k = limitedK(wholeCount((rect.height / CGFloat(ratio.h)).rounded()), upTo: maxK(in: bounds, ratio: ratio), minK: ratio.minK)
+            size = frameSize(of: ratio, k: k)
+        } else {
+            size = CGSize(
+                width: CGFloat(limitedSide(wholeCount(rect.width.rounded()), upTo: wholeCount(bounds.width))),
+                height: CGFloat(limitedSide(wholeCount(rect.height.rounded()), upTo: wholeCount(bounds.height)))
+            )
+        }
         let origin = CGPoint(
             x: (rect.midX - size.width / 2).rounded(.down),
             y: (rect.midY - size.height / 2).rounded(.down)
         )
-        return clamp(CGRect(origin: origin, size: size), to: display, shape: shape)
+        return fitted(origin: origin, size: size, in: bounds)
     }
 
     /// Resizes `rect` by dragging `handle` by the *total* `delta` since the drag began.
