@@ -19,7 +19,7 @@ display.stop()                                   // safe to call twice; also on 
 `width` and `height` are pixels. Both must be even and between 360 and 16384
 (`VirtualDisplaySize.validate(width:height:)` is the pure check); anything else
 throws `.invalidSize` before anything is created. The size is fixed for the life
-of the display; there is no resize. `display.width` and `display.height` echo it.
+of the display; there is no resize.
 
 `start()` is all-or-nothing: it creates the display, waits (up to about 2 s)
 until it shows up in `CGGetActiveDisplayList`, then moves it into place. On any

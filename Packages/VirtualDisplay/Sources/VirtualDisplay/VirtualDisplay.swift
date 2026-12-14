@@ -76,9 +76,9 @@ public final class VirtualDisplay {
     static let refreshRate: Double = 60
 
     public let displayID: CGDirectDisplayID
-    /// The pixel size the display was created with.
-    public let width: Int
-    public let height: Int
+    /// The pixel size the display was created with, used to place it.
+    private let width: Int
+    private let height: Int
     /// Where `start()` asked macOS to put the display (CoreGraphics global
     /// coordinates). macOS may adjust it; compare with `CGDisplayBounds`.
     public private(set) var requestedOrigin: CGPoint = .zero
