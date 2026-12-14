@@ -2,7 +2,8 @@
 // count before/during/after, and removes it. With --cycles N it does that N
 // times in one process. Exit 0 only if every cycle went N -> N+1 -> N.
 //
-// Usage: vdisplay-demo [--seconds N] [--cycles N]   (defaults: 10 s, 1 cycle)
+// Usage: vdisplay-demo [--seconds N] [--cycles N] [--size WxH]
+// (defaults: 10 s, 1 cycle, 2560x1440; a size has even sides of 360 to 16384)
 
 import AppKit
 import CoreGraphics
@@ -16,9 +17,16 @@ func log(_ message: String) {
     fflush(stdout)
 }
 
-func usage() -> Never {
+func usage(_ problem: String? = nil) -> Never {
+    if let problem { FileHandle.standardError.write(Data("vdisplay-demo: \(problem)\n".utf8)) }
     FileHandle.standardError.write(
-        Data("usage: vdisplay-demo [--seconds N] [--cycles N]   (N is a positive integer)\n".utf8))
+        Data(
+            """
+            usage: vdisplay-demo [--seconds N] [--cycles N] [--size WxH]
+              N is a positive integer; WxH is a pixel size such as 1920x1440
+              (default 2560x1440; both sides even, \(VirtualDisplaySize.minimumSide) to \(VirtualDisplaySize.maximumSide))
+
+            """.utf8))
     exit(2)
 }
 
@@ -43,13 +51,13 @@ enum Running {
 }
 
 /// Runs one start/stop cycle. Returns nil if the display could not be started.
-@MainActor func runCycle(seconds: Int) async -> CycleResult? {
+@MainActor func runCycle(seconds: Int, width: Int, height: Int) async -> CycleResult? {
     let before = activeDisplayCount()
     log("active displays before: \(before)")
 
     let display: VirtualDisplay
     do {
-        display = try await VirtualDisplay.start()
+        display = try await VirtualDisplay.start(width: width, height: height)
     } catch {
         log("failed to start virtual display: \(error)")
         return nil
@@ -58,6 +66,7 @@ enum Running {
 
     let bounds = CGDisplayBounds(display.displayID)
     let main = CGDisplayBounds(CGMainDisplayID())
+    log("requested size: \(width)x\(height)")
     log("displayID: \(display.displayID)")
     log("mode: \(describeMode(of: display.displayID)) (main display: \(describe(main)))")
     log("requested origin: (\(Int(display.requestedOrigin.x)), \(Int(display.requestedOrigin.y)))")
@@ -85,7 +94,7 @@ enum Running {
     var failures = 0
     for cycle in 1...options.cycles {
         if options.cycles > 1 { log("cycle \(cycle)/\(options.cycles)") }
-        if let result = await runCycle(seconds: options.seconds), result.isOK {
+        if let result = await runCycle(seconds: options.seconds, width: options.width, height: options.height), result.isOK {
             log("OK: \(result.before) -> \(result.during) -> \(result.after)")
         } else {
             failures += 1
@@ -97,6 +106,9 @@ enum Running {
 }
 
 guard let options = DemoOptions.parse(Array(CommandLine.arguments.dropFirst())) else { usage() }
+if let invalid = VirtualDisplaySize.validate(width: options.width, height: options.height) {
+    usage(invalid.localizedDescription)
+}
 
 // Ctrl-C removes the display before exiting.
 signal(SIGINT, SIG_IGN)
