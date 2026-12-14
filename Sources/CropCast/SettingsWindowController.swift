@@ -111,8 +111,19 @@ private struct SettingsView: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
+        // A fixed height keeps the window from jumping when the tab changes.
+        TabView {
+            generalTab
+                .tabItem { Text("General") }
+            AboutTab()
+                .tabItem { Text("About") }
+        }
+        .frame(width: 420, height: 340)
+    }
+
+    private var generalTab: some View {
         Form {
-            Section("General") {
+            Section {
                 Toggle(
                     "Show in Dock",
                     isOn: Binding(get: { model.showInDock }, set: { model.setShowInDock($0) }))
@@ -149,7 +160,30 @@ private struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 420)
+    }
+}
+
+/// Version and the "Support CropCast" part. No update controls until the
+/// self-update work lands.
+private struct AboutTab: View {
+    private let version = AboutInfo.version(
+        bundleValue: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString"))
+    private let donateURL = AboutInfo.donateURL
+
+    var body: some View {
+        Form {
+            Section {
+                Text("CropCast \(version)")
+            }
+            if let donateURL {
+                Section("Support CropCast") {
+                    Text("CropCast is free. If it saves you time, you can buy me a coffee.")
+                    // Only opens the page in the default browser; nothing is sent.
+                    Button("Donate…") { NSWorkspace.shared.open(donateURL) }
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 
