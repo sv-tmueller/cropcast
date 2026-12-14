@@ -6,7 +6,8 @@ import RegionFrame
 /// Manual verification demo for the RegionFrame module.
 ///
 /// Shows the frame overlay on a display, optionally applies a preset or cycles
-/// through them, and prints every region change with 16:9 and containment checks.
+/// through them, and prints every region change with a shape check (exact ratio,
+/// or the 360 pt floor for free) and a containment check.
 /// It persists into its own defaults suite, never the app's.
 @main
 @MainActor
@@ -22,11 +23,12 @@ struct RegionFrameDemo {
         var reset = false
         var live = false
         var locked = false
+        var shape = RegionShape.sixteenNine
     }
 
     static let usage = """
         usage: regionframe-demo [--list] [--display <displayID>] [--preset left|center|right] \
-        [--cycle-presets] [--seconds N] [--reset] [--live] [--locked]
+        [--cycle-presets] [--seconds N] [--reset] [--live] [--locked] [--shape 16:9|4:3|free]
         """
 
     static func parse(_ arguments: [String]) -> Options? {
@@ -57,6 +59,9 @@ struct RegionFrameDemo {
                 options.live = true
             case "--locked":
                 options.locked = true
+            case "--shape":
+                guard let value = iterator.next().flatMap({ RegionShape(rawValue: $0) }) else { return nil }
+                options.shape = value
             default:
                 return nil
             }
@@ -99,12 +104,15 @@ struct RegionFrameDemo {
         app.setActivationPolicy(.accessory)
 
         let overlay = FrameOverlay(defaults: defaults)
-        overlay.regionDidChange = { report($0) }
+        let shape = options.shape
+        overlay.regionDidChange = { report($0, shape: shape) }
         print("suite: \(suiteName)")
         print("windowNumbers: \(overlay.windowNumbers)")
+        print("shape: \(shape.rawValue)")
 
         if options.live { overlay.style = .live }
         if options.locked { overlay.isLocked = true }
+        overlay.shape = shape
         overlay.show(on: displayID)
         if let preset = options.preset {
             overlay.apply(preset: preset, on: displayID)
@@ -154,15 +162,26 @@ struct RegionFrameDemo {
         }
     }
 
-    static func report(_ region: FrameRegion) {
+    static func report(_ region: FrameRegion, shape: RegionShape) {
         let rect = region.rect
         let screen = NSScreen.screens.first {
             ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == region.displayID
         }
         let local = screen.map { rect.offsetBy(dx: -$0.frame.minX, dy: -$0.frame.minY) }
-        let ratio = rect.width * 9 == rect.height * 16 ? "ok" : "FAIL"
+        let shapeCheck = matches(rect, shape: shape) ? "ok" : "FAIL"
         let inside = screen.map { $0.frame.contains(rect) } == true ? "ok" : "FAIL"
-        print("display \(region.displayID) global=\(format(rect)) local=\(local.map(format) ?? "?") 16:9=\(ratio) inside=\(inside)")
+        print("display \(region.displayID) global=\(format(rect)) local=\(local.map(format) ?? "?") \(shape.rawValue)=\(shapeCheck) inside=\(inside)")
+    }
+
+    /// Fixed shapes: width = w*k and height = h*k exactly. Free: whole points,
+    /// at least 360 pt per side.
+    static func matches(_ rect: CGRect, shape: RegionShape) -> Bool {
+        switch shape {
+        case .sixteenNine: rect.width * 9 == rect.height * 16 && rect.width.truncatingRemainder(dividingBy: 16) == 0
+        case .fourThree: rect.width * 3 == rect.height * 4 && rect.width.truncatingRemainder(dividingBy: 4) == 0
+        case .free:
+            [rect.minX, rect.minY, rect.width, rect.height].allSatisfy { $0 == $0.rounded() } && rect.width >= 360 && rect.height >= 360
+        }
     }
 
     static func format(_ rect: CGRect) -> String {
