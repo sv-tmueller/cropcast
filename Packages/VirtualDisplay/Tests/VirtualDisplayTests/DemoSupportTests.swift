@@ -16,6 +16,30 @@ struct DemoOptionsTests {
         #expect(DemoOptions.parse(["--cycles", "2"]) == DemoOptions(seconds: 10, cycles: 2))
     }
 
+    @Test func sizeDefaultsTo2560x1440() {
+        let options = DemoOptions.parse([])
+        #expect(options?.width == 2560)
+        #expect(options?.height == 1440)
+    }
+
+    @Test func parsesSizeAlongsideTheOtherOptions() {
+        #expect(
+            DemoOptions.parse(["--size", "1920x1440", "--seconds", "3"])
+                == DemoOptions(seconds: 3, cycles: 1, width: 1920, height: 1440))
+        #expect(
+            DemoOptions.parse(["--cycles", "2", "--size", "2000x1100"])
+                == DemoOptions(seconds: 10, cycles: 2, width: 2000, height: 1100))
+    }
+
+    @Test(arguments: [
+        ["--size"], ["--size", "1920"], ["--size", "1920x"], ["--size", "x1440"],
+        ["--size", "1920X1440"], ["--size", "0x1440"], ["--size", "1920x-1"], ["--size", "axb"],
+        ["--size", "1920x1440x1"], ["--size", "1920 x 1440"], ["--size", "1920x1440", "--size", "1280x720"],
+    ])
+    func rejectsInvalidSize(args: [String]) {
+        #expect(DemoOptions.parse(args) == nil)
+    }
+
     @Test(arguments: [
         ["--seconds"], ["--seconds", "0"], ["--seconds", "-1"], ["--seconds", "x"],
         ["--cycles"], ["--cycles", "0"], ["--cycles", "1.5"],
