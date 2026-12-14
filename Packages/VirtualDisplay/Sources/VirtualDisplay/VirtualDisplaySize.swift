@@ -18,4 +18,13 @@ public enum VirtualDisplaySize {
         }
         return isValid(width) && isValid(height) ? nil : .invalidSize(width: width, height: height)
     }
+
+    /// Physical size in whole millimeters for a pixel size, at the density of
+    /// a 27 inch 16:9 panel (597 mm wide at 2560 px, about 109 ppi) on both
+    /// axes, so macOS sees square pixels at any size. The default size gives
+    /// exactly 597x336.
+    public static func millimeters(width: Int, height: Int) -> (width: Double, height: Double) {
+        let mmPerPixel = 597.0 / Double(defaultWidth)
+        return ((Double(width) * mmPerPixel).rounded(), (Double(height) * mmPerPixel).rounded())
+    }
 }

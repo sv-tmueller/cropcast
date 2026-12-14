@@ -25,6 +25,19 @@ struct DisplaySizeTests {
                 == .invalidSize(width: width, height: height))
     }
 
+    @Test func defaultSizeKeeps597x336Millimeters() {
+        let mm = VirtualDisplaySize.millimeters(
+            width: VirtualDisplaySize.defaultWidth, height: VirtualDisplaySize.defaultHeight)
+        #expect(mm.width == 597)
+        #expect(mm.height == 336)
+    }
+
+    @Test func millimetersKeepTheSamePixelDensityOnBothAxes() {
+        let mm = VirtualDisplaySize.millimeters(width: 1920, height: 1440)
+        #expect(mm.width == 448)  // 1920 * 597 / 2560 = 447.75
+        #expect(mm.height == 336)  // 1440 * 597 / 2560 = 335.8
+    }
+
     @Test func invalidSizeErrorNamesTheSizeAndTheRule() {
         let message = VirtualDisplayError.invalidSize(width: 1921, height: 100).errorDescription ?? ""
         #expect(message.contains("1921x100"))

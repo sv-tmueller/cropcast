@@ -26,9 +26,12 @@ NS_SWIFT_NAME(VirtualDisplayShim)
 @interface CVDVirtualDisplayShim : NSObject
 
 /// Creates a non-HiDPI display with a single mode, using the real class names.
+/// The millimeter size is what macOS reports as the panel's physical size.
 + (nullable instancetype)createWithName:(NSString *)name
                                   width:(uint32_t)width
                                  height:(uint32_t)height
+                       widthMillimeters:(double)widthMM
+                      heightMillimeters:(double)heightMM
                             refreshRate:(double)refreshRate
                                   error:(NSError **)error;
 
@@ -37,6 +40,8 @@ NS_SWIFT_NAME(VirtualDisplayShim)
 + (nullable instancetype)createWithName:(NSString *)name
                                   width:(uint32_t)width
                                  height:(uint32_t)height
+                       widthMillimeters:(double)widthMM
+                      heightMillimeters:(double)heightMM
                             refreshRate:(double)refreshRate
                        displayClassName:(NSString *)displayClassName
                     descriptorClassName:(NSString *)descriptorClassName

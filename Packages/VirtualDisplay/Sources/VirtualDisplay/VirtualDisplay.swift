@@ -113,11 +113,13 @@ public final class VirtualDisplay {
         if let invalid = VirtualDisplaySize.validate(width: width, height: height) {
             throw invalid
         }
+        let millimeters = VirtualDisplaySize.millimeters(width: width, height: height)
         let shim: VirtualDisplayShim
         do {
             // Validated above, so both fit in UInt32.
             shim = try VirtualDisplayShim.create(
                 withName: name, width: UInt32(width), height: UInt32(height),
+                widthMillimeters: millimeters.width, heightMillimeters: millimeters.height,
                 refreshRate: refreshRate,
                 displayClassName: classNames.display,
                 descriptorClassName: classNames.descriptor,
