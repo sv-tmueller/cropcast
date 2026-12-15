@@ -83,7 +83,9 @@ which have none and show no zones; the ids are printed at start), asks for
 Accessibility once (grant it to the terminal app you run it from, then run
 again) and prints the overlay window numbers and every snap. While it runs,
 type `modifier option` (or `shift`, `control`, `command`) on stdin to change the
-snap key without a restart, or `quit` to stop.
+snap key without a restart, or `quit` to stop. A screen connected while the
+demo runs gets Halves too (unless `--no-layout` names its id), and the demo
+prints `windowNumbers` again after every screen change.
 
 ### Manual checklist
 
@@ -107,9 +109,13 @@ Run `snap-demo` on a Mac with Accessibility granted:
 - [ ] A full-screen window, a sheet and a window of the demo itself do not snap.
 - [ ] A window with a large minimum size, and one that cannot be resized, sit
       in the zone's top-left corner.
-- [ ] Connect or disconnect a display while the demo runs: the printed
-      `windowNumbers` need a re-read (grow by one panel per new screen) and
-      zones show on the new screen.
+- [ ] Connect a display while the demo runs: it prints `screens changed`, a
+      `new display id=... layout=halves` line (`layout=none` if its id was
+      given with `--no-layout`) and `windowNumbers` again, with one more panel
+      than before; Shift-drag a window over the new screen: the zones show
+      there. Disconnect it again: the demo prints `screens changed` and
+      `windowNumbers` (the list does not shrink) and the other screens still
+      snap.
 - [ ] Ctrl-C leaves no overlay on screen.
 
 ## Editor
@@ -127,8 +133,8 @@ Run `snap-demo` on a Mac with Accessibility granted:
   that were shown when the editor opened: a key missing from it means
   "unchanged" (the caller keeps what it has stored). Returns false when it is
   already open. `cancel()` closes it as Cancel. The API is `init()` plus the
-  settable `screenKey` and `isVirtualDisplay`, `open`, `cancel` and
-  `windowNumbers`.
+  settable `screenKey` and `isVirtualDisplay`, `open`, `cancel`, `isOpen`
+  (whether the editor is open) and `windowNumbers`.
 - Two displays that map to the same key: only the first is shown, so there is
   one canvas and one toolbar per key.
 - Click a zone to select it; its bar offers Split across, Split down (each at
@@ -168,30 +174,50 @@ Run `snap-demo` on a Mac with Accessibility granted:
 
 ### Look (mockup EditorOnScreen)
 
-The look follows the owner's mockup; this is its description, so it can be
-checked without the link:
+The look follows the owner's mockup. "From the mockup" is its description, so
+it can be checked without the link; "Implementation choices" are details the
+mockup does not give and the code chose.
+
+#### From the mockup
 
 - Each zone has 8 pt rounded corners. An unselected zone has a 1 pt dashed
   white border (45% alpha) and a white 6% fill. The selected zone has a 2 pt
   solid border #8fb8ff and a fill rgba(64,132,255,0.30), the accent blue
   family.
-- Lines are 4 pt solid white with 2 pt rounded ends. Each handle is a white
-  pill (14 x 40 for a vertical line, 40 x 14 for a horizontal one) with a
-  small shadow, in the line's middle.
+- Lines are 4 pt solid white. Each handle is a white pill (14 x 40 for a
+  vertical line, 40 x 14 for a horizontal one) in the line's middle.
 - The zone action bar sits inside the selected zone, near its top-left (about
-  24 pt in, 38 pt down). It is a dark rounded panel (rgba(30,30,32,0.92), 9 pt
-  radius, 6 pt padding, 6 pt gaps, shadow) with the buttons Split across /
-  Split down / Merge (12 pt text, white on #3a3a3c, 6 pt radius).
-- The toolbar is top-centre: a light panel (rgba(245,245,247,0.96), 12 pt
-  radius, 44 pt tall, shadow) holding the bold "Editing: <screen name>"
-  (`NSScreen.localizedName`) on the left, then "Start from...", Cancel (white
-  with a grey border) and Done (filled #2f6fd6, white bold).
+  24 pt in, 38 pt down). It is a dark panel (rgba(30,30,32,0.92)) with the
+  buttons Split across / Split down / Merge (white on #3a3a3c).
+- The toolbar is top-centre: a light panel (rgba(245,245,247,0.96), 44 pt
+  tall) holding "Editing: <screen name>" (`NSScreen.localizedName`) on the
+  left, then "Start from...", Cancel and Done (filled #2f6fd6, white).
 - A hint sits near the bottom-right of the toolbar's screen in white at 75%
-  alpha: "Click a zone to select it. Drag a line's handle to move it. Esc
-  cancels."
+  alpha.
 
-Pure and unit-tested: `lines(frame:visibleFrame:)` and `LayoutEditorState`
-(selection, enabled actions, split, merge, line drag, templates, keys, result).
+#### Implementation choices
+
+Not in the mockup; the code chose them:
+
+- Lines have rounded ends (2 pt radius); handles, bars and the toolbar have
+  shadows.
+- Radii: 7 pt for a handle, 9 pt for the zone bar, 12 pt for the toolbar,
+  6 pt for the bar's buttons.
+- The zone bar has 6 pt padding and 6 pt gaps; the unselected zone's dash
+  pattern is 5 pt on, 4 pt off.
+- Text is 12 pt on the bar's buttons; the toolbar's "Editing: ..." title is
+  bold.
+- Cancel is white with a grey border; Done's text is bold.
+- The hint reads "Click a zone to select it. Drag a line's handle to move it.
+  Esc cancels." in 13 pt.
+- When the zone bar's mockup position would sit under the toolbar (a top zone
+  whose left edge is near the centre, such as the right half of Halves or the
+  middle of Thirds, on the toolbar's screen), the bar goes just below the
+  toolbar, 8 pt under it, with the same x (`ZoneBarPlacement`, unit-tested).
+
+Pure and unit-tested: `lines(frame:visibleFrame:)`, `ZoneBarPlacement` and
+`LayoutEditorState` (selection, enabled actions, split, merge, line drag,
+templates, keys, result).
 The windows, drawing, bars and focus are glue and need the checklist below.
 
 ### Editor demo
@@ -212,11 +238,16 @@ Run `snap-editor-demo` on a Mac, ideally with two screens:
 - [ ] Return and Esc work at once, without clicking first (the demo is an
       accessory app: the editor must have taken keyboard focus). Other keys
       do nothing and do not beep.
-- [ ] The editor matches the description under "Look" above.
+- [ ] The editor matches "From the mockup" under "Look" above; the details
+      under "Implementation choices" are not checked against the mockup.
 - [ ] Click a zone: it turns blue and a small bar appears in it, near its
       top-left corner. Split across
       and Split down halve it; Merge joins it with its sibling; Merge is
       disabled for a single zone, a split is disabled on a zone under 400 pt.
+- [ ] On the toolbar's screen, with Halves, select the right half (or the
+      middle zone of Thirds): its bar sits just below the toolbar, fully
+      visible and clickable, not under it. Select the left half: the bar is
+      at its top-left as before.
 - [ ] Drag a line's handle: the line follows, clicks to 1/3, 1/2 and 2/3 within
       8 pt and stops where a zone would get under 200 pt.
 - [ ] A line stops at the line it meets (a T), and handles sit in the middle of
