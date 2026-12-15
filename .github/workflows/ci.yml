@@ -13,8 +13,19 @@ concurrency:
 jobs:
   tests:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Test
         run: "swift test"
+      - name: Test packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for manifest in Packages/*/Package.swift; do
+            dir="$(dirname "$manifest")"
+            echo "::group::swift test $dir"
+            swift test --package-path "$dir"
+            echo "::endgroup::"
+          done
