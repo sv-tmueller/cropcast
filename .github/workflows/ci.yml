@@ -23,7 +23,12 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          for manifest in Packages/*/Package.swift; do
+          manifests=(Packages/*/Package.swift)
+          if [ "${#manifests[@]}" -eq 0 ]; then
+            echo "::error::No Packages/*/Package.swift found; refusing to pass without testing any package"
+            exit 1
+          fi
+          for manifest in "${manifests[@]}"; do
             dir="$(dirname "$manifest")"
             echo "::group::swift test $dir"
             swift test --package-path "$dir"
