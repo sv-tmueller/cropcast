@@ -36,21 +36,27 @@ editor is a later package.
   `.command`. Both can be changed while running (`layouts`, `modifier`).
   `stop()` removes the monitors and hides the zones.
 - While the left mouse is down on a window of another app and that window
-  moves (its `AXPosition` differs from the one at mouse-down), holding the key
+  moves (its `AXPosition` differs from the one at mouse-down while its
+  `AXSize` is unchanged: a resize from the left or top edge moves the position
+  too but is not a drag, and a size change during a drag ends it as a
+  non-drag, so no zones and no snap), holding the key
   shows the zones of the screen under the pointer only (white, the zone under
   the pointer in the accent colour). Releasing the key hides them. Dropping
   while they are shown snaps the window to the zone under the pointer: the
   zone inset by 4 pt, applied as position, size, position, then the size is
-  read back and a window that would not shrink is re-anchored at the zone's
-  top-left corner. Without the key nothing is shown and nothing changes; a
+  read back and a window that would not shrink (or cannot be resized at all) is
+  re-anchored at the zone's top-left corner. Only `AXPosition` has to be
+  settable for a window to snap. Without the key nothing is shown and nothing changes; a
   Shift text selection never moves a window, so it never shows zones.
 - Never snapped: full-screen windows, sheets, CropCast's own windows (by pid)
   and windows on a display for which `isVirtualDisplay` returns true (that
   display also shows no zones).
-- `windowNumbers`: the zone overlay panels, one per screen, created at
-  `start`, hidden between drags and never closed, so a capture filter built
-  from them keeps covering them. A screen connected later gets its panel when
-  it is first needed.
+- `windowNumbers`: the zone overlay panels, one per screen, created in `init`
+  (so the list is complete before `start`), hidden between drags and never
+  closed, so a capture filter built from them keeps covering them. The list
+  grows when a screen connects (its panel is created on the screen-parameters
+  notification, even while the watcher is stopped); re-read it, or exclude by
+  application, after a screen change. `init` needs `NSApplication` to exist.
 - Needs the Accessibility permission, which the watcher does not request (the
   app does, design "Turning it on"). Without it nothing snaps. It only observes
   events (global `NSEvent` monitors); it never uses an event tap.
@@ -65,31 +71,53 @@ need the checklist below.
 
 ### Demo
 
-`swift run --package-path Packages/WindowSnap snap-demo [--modifier shift|control|option|command] [--seconds N]`
-gives every screen a Halves layout, asks for Accessibility once (grant it to
-the terminal app you run it from, then run again) and prints the overlay
-window numbers and every snap.
+`swift run --package-path Packages/WindowSnap snap-demo [--modifier shift|control|option|command] [--seconds N] [--no-layout <displayID>]...`
+gives every screen a Halves layout (except the displays named by `--no-layout`,
+which have none and show no zones; the ids are printed at start), asks for
+Accessibility once (grant it to the terminal app you run it from, then run
+again) and prints the overlay window numbers and every snap. While it runs,
+type `modifier option` (or `shift`, `control`, `command`) on stdin to change the
+snap key without a restart, or `quit` to stop.
 
 ### Manual checklist
 
 Run `snap-demo` on a Mac with Accessibility granted:
 
-- [ ] No Accessibility prompt appears from the package itself; only the demo asks.
 - [ ] Shift-drag a Safari window on the ultrawide: the zones show on that
       screen only, the hovered zone is blue, releasing the mouse fills it with
       a small gap (4 pt per side, 8 pt between two snapped windows).
 - [ ] A drag without Shift behaves exactly as before and shows no zones;
       selecting text with Shift held shows no zones.
+- [ ] Resizing a window from its top or left edge with Shift held shows no
+      zones and the drop does not move the window back.
 - [ ] Press Shift after the drag started: zones appear; release Shift before
       the drop: they vanish and the window stays where dropped.
-- [ ] `--modifier option` works (hold Option instead of Shift).
+- [ ] Type `modifier option` in the demo's terminal: Option now shows the
+      zones and Shift no longer does, with no relaunch.
+- [ ] Start with `--no-layout <id>` for one screen: dragging a window over it
+      shows no zones and the drop does not snap; the other screens still do.
 - [ ] Drag between two screens: the zones follow the pointer to the other
       screen, including a screen left of or above the primary.
 - [ ] A full-screen window, a sheet and a window of the demo itself do not snap.
-- [ ] A window with a large minimum size sits in the zone's top-left corner.
-- [ ] The overlay panels are not in a screenshot or a Teams share when excluded
-      by the printed `windowNumbers`.
+- [ ] A window with a large minimum size, and one that cannot be resized, sit
+      in the zone's top-left corner.
+- [ ] Connect or disconnect a display while the demo runs: the printed
+      `windowNumbers` need a re-read (grow by one panel per new screen) and
+      zones show on the new screen.
 - [ ] Ctrl-C leaves no overlay on screen.
+
+### App wiring (package 4)
+
+Design checks that need the app and are not covered by the demo; they belong
+to the wiring package:
+
+- [ ] Fresh install: no Accessibility prompt until "Snap windows to zones" is
+      turned on (the package never asks; the demo does, on purpose).
+- [ ] Changing the key in Settings to Option works without a relaunch (the
+      demo covers the watcher's side: `modifier` is read at each event).
+- [ ] During a Teams share of the frame region, Shift-drag a window inside the
+      region: viewers never see the zones (the overlay panels' `windowNumbers`
+      and application exclusion in the capture filter).
 
 ## Conventions
 

@@ -35,10 +35,12 @@ public final class SnapWatcher {
 
     public private(set) var isRunning = false
 
-    /// Window numbers of the zone overlay panels. The panels are created at
-    /// `start`, hidden between drags and never closed, so these stay valid for
-    /// a capture filter for the watcher's whole life. A screen connected later
-    /// gets its panel (and number) when it is first needed.
+    /// Window numbers of the zone overlay panels, one per screen. The panels
+    /// are created in `init` (before `start`), hidden between drags and never
+    /// closed, so these stay valid for a capture filter for the watcher's
+    /// whole life. When a screen connects, its panel is created at that
+    /// moment and its number is added; the list only grows, so a filter built
+    /// earlier covers every screen that was connected then.
     public var windowNumbers: [Int] { overlays.windowNumbers }
 
     private let overlays = ZoneOverlays()
@@ -47,7 +49,20 @@ public final class SnapWatcher {
     private var monitors: [Any] = []
     private var screenObserver: NSObjectProtocol?
 
-    public init() {}
+    /// Creates the overlay panel of every connected screen, so `windowNumbers`
+    /// is complete before `start`, and keeps doing so for screens connected
+    /// later. Needs `NSApplication` to exist, like any window.
+    public init() {
+        overlays.prepare(displayIDs: snapshot().entries.map { $0.screen.id })
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.overlays.prepare(displayIDs: self.snapshot().entries.map { $0.screen.id })
+            }
+        }
+    }
 
     /// Starts watching. Does nothing when already running (use `layouts` and
     /// `modifier` to change them meanwhile).
@@ -58,7 +73,6 @@ public final class SnapWatcher {
         isRunning = true
         rule = SnapDragRule()
         tracked = nil
-        overlays.prepare(displayIDs: snapshot().entries.map { $0.screen.id })
 
         monitors.append(contentsOf: [
             NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
@@ -78,14 +92,6 @@ public final class SnapWatcher {
                 MainActor.assumeIsolated { self?.flagsChanged(flags: flags) }
             },
         ].compactMap { $0 })
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.overlays.prepare(displayIDs: self.snapshot().entries.map { $0.screen.id })
-            }
-        }
         Self.log.notice("snap watcher started, accessibility granted: \(AXIsProcessTrusted(), privacy: .public)")
     }
 
@@ -95,8 +101,6 @@ public final class SnapWatcher {
         isRunning = false
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors = []
-        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
-        screenObserver = nil
         overlays.hideAll()
         rule = SnapDragRule()
         tracked = nil
@@ -108,9 +112,9 @@ public final class SnapWatcher {
     private func mouseDown(flags: NSEvent.ModifierFlags) {
         rule.keyChanged(held: isHeld(flags))
         tracked = nil
-        guard let hit = AX.window(at: pointerInAXSpace()), hit.window.isMovable,
+        guard let hit = AX.window(at: pointerInAXSpace()),
               let position = hit.window.position, let size = hit.window.size else {
-            rule.mouseDown(windowPosition: nil)
+            rule.mouseDown(windowPosition: nil, windowSize: nil)
             return
         }
         let screens = snapshot().entries.map { $0.screen }
@@ -118,20 +122,26 @@ public final class SnapWatcher {
         let onVirtualDisplay = GlobalSpace.screenIndex(forWindow: windowFrame, in: screens.map(\.frame))
             .map { screens[$0].isVirtual } ?? false
         let facts = SnapWindowFacts(
-            pid: hit.pid, isFullScreen: hit.isFullScreen, roles: hit.roles, onVirtualDisplay: onVirtualDisplay
+            pid: hit.pid, isFullScreen: hit.isFullScreen, roles: hit.roles,
+            onVirtualDisplay: onVirtualDisplay, positionSettable: hit.window.isPositionSettable
         )
         guard SnapEligibility.canSnap(facts, ownPID: ProcessInfo.processInfo.processIdentifier) else {
-            rule.mouseDown(windowPosition: nil)
+            rule.mouseDown(windowPosition: nil, windowSize: nil)
             return
         }
         tracked = hit.window
-        rule.mouseDown(windowPosition: position)
+        rule.mouseDown(windowPosition: position, windowSize: size)
     }
 
     private func mouseDragged(flags: NSEvent.ModifierFlags) {
         rule.keyChanged(held: isHeld(flags))
-        if rule.needsWindowPosition {
-            rule.mouseDragged(windowPosition: tracked?.position)
+        if rule.needsWindowPosition || rule.needsWindowSize {
+            // Position until the drag is decided; size until the mouse goes
+            // up, so a resize (which moves the position too) is never a drag.
+            rule.mouseDragged(
+                windowPosition: rule.needsWindowPosition ? tracked?.position : nil,
+                windowSize: rule.needsWindowSize ? tracked?.size : nil
+            )
         }
         refreshOverlay()
     }

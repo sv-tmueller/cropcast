@@ -85,6 +85,8 @@ final class ZoneOverlays {
     /// overlay. `axFrame` is the screen in AX space (the space of the zones),
     /// `appKitFrame` the same screen in AppKit space (where the panel goes).
     func show(target: SnapTarget, displayID: UInt32, axFrame: CGRect, appKitFrame: CGRect) {
+        // Normally a no-op (the panel exists since the screen connected); a
+        // safety net for a screen whose notification was missed.
         prepare(displayIDs: [displayID])
         for (id, panel) in panels where id != displayID && panel.isVisible { panel.orderOut(nil) }
         guard let panel = panels[displayID] else { return }

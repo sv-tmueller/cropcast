@@ -16,10 +16,10 @@ struct AXWindow: SnapWindow {
         AX.size(element, "AXSize")
     }
 
-    /// Position and size can both be written. A window that cannot be moved
-    /// (some apps' panels) is never tracked.
-    var isMovable: Bool {
-        AX.isSettable(element, "AXPosition") && AX.isSettable(element, "AXSize")
+    /// `AXPosition` can be written. Only the position matters: a window that
+    /// cannot be resized is still moved and keeps its size.
+    var isPositionSettable: Bool {
+        AX.isSettable(element, "AXPosition")
     }
 
     func setPosition(_ point: CGPoint) {

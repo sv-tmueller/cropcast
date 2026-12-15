@@ -21,6 +21,8 @@ private final class FakeWindow: SnapWindow {
     /// size is forced up by the minimum, the window ends up shifted.
     var shiftWhenClamped = CGPoint.zero
     var readableSize = true
+    /// A window the app does not let the user (or us) resize.
+    var resizable = true
 
     func setPosition(_ point: CGPoint) {
         calls.append(.setPosition(point))
@@ -29,6 +31,7 @@ private final class FakeWindow: SnapWindow {
 
     func setSize(_ new: CGSize) {
         calls.append(.setSize(new))
+        guard resizable else { return }
         let clamped = CGSize(width: max(new.width, minimumSize.width), height: max(new.height, minimumSize.height))
         if clamped != new {
             position = CGPoint(x: position.x + shiftWhenClamped.x, y: position.y + shiftWhenClamped.y)
@@ -80,6 +83,16 @@ private final class FakeWindow: SnapWindow {
         let window = FakeWindow()
         _ = WindowMover.snap(window, to: zone)
         #expect(window.calls.last == .readSize)
+    }
+
+    @Test func aWindowThatCannotBeResizedKeepsItsSizeAtTheZonesTopLeftInset() {
+        let window = FakeWindow()
+        window.resizable = false
+        window.size = CGSize(width: 600, height: 900)
+        let frame = WindowMover.snap(window, to: zone)
+        #expect(frame == CGRect(x: 1004, y: 29, width: 600, height: 900))
+        #expect(window.position == inset.origin)
+        #expect(window.size == CGSize(width: 600, height: 900))
     }
 
     @Test func anUnreadableSizeLeavesTheWindowAtTheInsetZone() {
