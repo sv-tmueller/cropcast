@@ -4,6 +4,9 @@ extension SplitTree {
     /// Within this many points of ½, ⅓ or ⅔ of a split's extent a line
     /// clicks onto it.
     static let detentRange: Double = 8
+    /// Slack for floating point, so a pointer exactly 8 pt away snaps however
+    /// the fraction rounds.
+    static let detentTolerance: Double = 1e-9
     static let detents: [Double] = [1.0 / 3.0, 1.0 / 2.0, 2.0 / 3.0]
 
     /// Moves the line of the split at `path` towards `fraction` (the first
@@ -27,7 +30,7 @@ extension SplitTree {
 
         var target = fraction
         let nearest = Self.detents.min { abs($0 - target) < abs($1 - target) }
-        if let nearest, abs(nearest - target) * extent <= Self.detentRange {
+        if let nearest, abs(nearest - target) * extent <= Self.detentRange + Self.detentTolerance {
             target = nearest
         }
         target = min(max(target, lowest), highest)

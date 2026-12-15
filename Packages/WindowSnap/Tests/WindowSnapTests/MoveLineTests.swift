@@ -55,6 +55,35 @@ import Testing
         #expect(fraction(of: tree.movingLine(at: .root, to: 1.0 / 3.0 + 9.0 / 900.0, in: wide)) == 1.0 / 3.0 + 9.0 / 900.0)
     }
 
+    private static let widths = [900.0, 1000.0, 1200.0, 1920.0]
+    private static let detentFractions = [1.0 / 3.0, 1.0 / 2.0, 2.0 / 3.0]
+
+    @Test func snapsAtExactlyEightPointsFromEveryDetent() {
+        for width in Self.widths {
+            for detent in Self.detentFractions {
+                for offset in [-8.0, 8.0] {
+                    let bounds = CGRect(x: 0, y: 0, width: width, height: 800)
+                    let pointer = (detent * width + offset) / width
+                    let result = split(.down, 0.4).movingLine(at: .root, to: pointer, in: bounds)
+                    #expect(fraction(of: result) == detent, "width \(width), detent \(detent), offset \(offset)")
+                }
+            }
+        }
+    }
+
+    @Test func doesNotSnapJustBeyondEightPointsFromAnyDetent() {
+        for width in Self.widths {
+            for detent in Self.detentFractions {
+                for offset in [-8.5, 8.5] {
+                    let bounds = CGRect(x: 0, y: 0, width: width, height: 800)
+                    let pointer = (detent * width + offset) / width
+                    let result = split(.down, 0.4).movingLine(at: .root, to: pointer, in: bounds)
+                    #expect(fraction(of: result) == pointer, "width \(width), detent \(detent), offset \(offset)")
+                }
+            }
+        }
+    }
+
     @Test func detentDistanceIsMeasuredInTheSplitsOwnExtent() {
         // The nested split is 500 pt wide, so 6 pt is 0.012 of it: snaps.
         // On the 1000 pt screen the same fraction would be 12 pt: no snap.
