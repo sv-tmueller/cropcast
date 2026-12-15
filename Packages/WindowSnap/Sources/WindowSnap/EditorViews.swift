@@ -321,21 +321,7 @@ final class EditorCanvasView: NSView {
             hint.isHidden = true
             return
         }
-        if let selection = state.selection, selection.screenKey == screenKey,
-           let zone = state.zones(for: screenKey).first(where: { $0.path == selection.path }) {
-            zoneBar.apply(state.actions)
-            // Inside the zone, near its top-left corner (the mockup: about
-            // 24 pt in and 38 pt down), kept inside a small zone.
-            let rect = local(zone.rect)
-            let size = zoneBar.frame.size
-            zoneBar.setFrameOrigin(CGPoint(
-                x: max(rect.minX, min(rect.minX + 24, rect.maxX - size.width)),
-                y: max(rect.minY, min(rect.minY + 38, rect.maxY - size.height))
-            ))
-            zoneBar.isHidden = false
-        } else {
-            zoneBar.isHidden = true
-        }
+        // The toolbar goes first: the zone bar's place depends on where it is.
         toolbar.isHidden = !showsToolbar
         hint.isHidden = !showsToolbar
         if showsToolbar {
@@ -343,6 +329,18 @@ final class EditorCanvasView: NSView {
             toolbar.setFrameOrigin(CGPoint(x: (bounds.width - toolbar.frame.width) / 2, y: belowMenuBar + 12))
             let aboveDock = screen.visibleFrame.origin.y + screen.visibleFrame.height - screen.frame.origin.y
             hint.setFrameOrigin(CGPoint(x: bounds.width - hint.frame.width - 24, y: aboveDock - hint.frame.height - 24))
+        }
+        if let selection = state.selection, selection.screenKey == screenKey,
+           let zone = state.zones(for: screenKey).first(where: { $0.path == selection.path }) {
+            zoneBar.apply(state.actions)
+            // Inside the zone near its top-left corner, below the toolbar
+            // when it would cover the bar (see `ZoneBarPlacement`).
+            zoneBar.setFrameOrigin(ZoneBarPlacement.origin(
+                zone: local(zone.rect), barSize: zoneBar.frame.size, toolbar: showsToolbar ? toolbar.frame : nil
+            ))
+            zoneBar.isHidden = false
+        } else {
+            zoneBar.isHidden = true
         }
     }
 
