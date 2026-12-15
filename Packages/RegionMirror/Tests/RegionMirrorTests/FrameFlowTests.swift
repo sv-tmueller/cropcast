@@ -61,14 +61,17 @@ struct FrameFlowTests {
 
     @Test("subtraction gives the per-field window delta")
     func subtraction() {
-        let before = counters(received: 5, complete: 3, idle: 1, other: 1, enqueued: 3)
+        // Every field is non-zero in `before`, so a wrong operator on any one field shows.
+        let before = counters(
+            received: 20, complete: 12, idle: 4, other: 4, enqueued: 9, droppedNotReady: 3,
+            flushes: 2)
         let after = counters(
-            received: 9, complete: 5, idle: 2, other: 2, enqueued: 4, droppedNotReady: 1,
-            flushes: 1)
+            received: 29, complete: 17, idle: 6, other: 6, enqueued: 13, droppedNotReady: 4,
+            flushes: 3)
         #expect(
             after - before
                 == counters(
-                    received: 4, complete: 2, idle: 1, other: 1, enqueued: 1,
+                    received: 9, complete: 5, idle: 2, other: 2, enqueued: 4,
                     droppedNotReady: 1, flushes: 1))
     }
 
@@ -191,6 +194,20 @@ struct FrameFlowTests {
         monitor.tick(counters: total, windowLength: window, callbackRunningFor: runningFor)
     }
 
+    @Test("a window is measured from the start baseline, not from zero")
+    func windowStartsAtBaseline() throws {
+        // Frames arrive before the commit, so the baseline is not zero in production.
+        var baseline = FrameCounters()
+        baseline.record(.complete, .enqueued)
+        baseline.record(.complete, .enqueued)
+        var monitor = FrameFlowMonitor()
+        let started = monitor.start(baseline: baseline)
+        #expect(started)
+        let result = try #require(tick(&monitor, baseline))
+        #expect(result.window == FrameCounters())
+        #expect(result.state == .silent)
+    }
+
     @Test("a healthy first window logs nothing")
     func healthyStartIsQuiet() throws {
         var monitor = runningMonitor()
@@ -283,6 +300,17 @@ struct FrameFlowTests {
         total.record(.complete, .enqueued)
         let second = try #require(tick(&monitor, total))
         #expect(!second.logsFlush)
+    }
+
+    @Test("a window with exactly one flush sets the flush flag")
+    func singleFlushFlag() throws {
+        var monitor = runningMonitor()
+        var total = FrameCounters()
+        total.record(.complete, .enqueued)
+        total.recordFlush()
+        let result = try #require(tick(&monitor, total))
+        #expect(result.logsFlush)
+        #expect(result.window.flushes == 1)
     }
 
     @Test("the renderer is read on a transition or heartbeat, never while stuck")
