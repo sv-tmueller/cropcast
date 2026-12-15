@@ -91,7 +91,7 @@ at about 60 s).
 | `heartbeat` | notice | current state, cumulative counters, renderer snapshot |
 | `renderer flushed after failed` | notice, at most once per window | flush count in the window, the renderer error from just before the flush |
 
-Counters: `received` (every `.screen` callback), `complete` / `idle` / `other`
+Counters: `received` (every `.screen` callback with a valid sample buffer), `complete` / `idle` / `other`
 (by `SCFrameStatus`; `other` is blank, suspended, started, stopped or
 unreadable), `enqueued` (handed to the renderer), `droppedNotReady` (complete
 frames skipped because the renderer was not ready), `flushes` (flushes after
@@ -108,9 +108,12 @@ frames skipped because the renderer was not ready), `flushes` (flushes after
 | `healthy` | anything else | with `enqueued` rising throughout: CropCast kept mirroring, so look at Teams (candidate 3) |
 
 `healthy` does not always mean CropCast is mirroring. With `enqueued` flat and
-`other` rising, ScreenCaptureKit is sending only blank or suspended statuses,
-for example on a locked screen; that is still candidate 1. Rising `idle` means
-the content is static. The cumulative counters in the heartbeat show which.
+`idle` rising, the content looks static to ScreenCaptureKit. A locked screen
+looks exactly like that (`healthy`, flat `enqueued`, rising `idle`, `other` at
+0), and the mirror shows the last frame until unlock. If the screen is not
+locked and the content is moving, that is still candidate 1. With `other`
+rising, ScreenCaptureKit is sending blank or suspended statuses. The
+cumulative counters in the heartbeat show which.
 
 ### `silent` and static content
 
