@@ -62,9 +62,10 @@ window to the front.
   is the Lock Frame item in the menu bar menu: the two always show the same
   state, also while the Settings window is open. The choice is saved
   (`CropCast.lockFrame`) and survives a relaunch.
-- **Frame rate** (30 fps by default): 30 or 60 fps for the capture. 30 fps
-  lowers the GPU load while sharing (WindowServer does the capturing and the
-  compositing of the extra display). A change applies from the next Start
+- **Frame rate** (30 fps by default): 30 or 60 fps for the capture. 30 fps is
+  meant to lower the GPU load while sharing (WindowServer does the capturing
+  and the compositing of the extra display); that is a hypothesis, nothing has
+  measured it yet. A change applies from the next Start
   Sharing; a session that is already running keeps its rate. The choice is
   saved (`CropCast.captureFramesPerSecond`) and survives a relaunch.
 
@@ -391,5 +392,14 @@ login registers the running bundle's path.
       Start Sharing captures at 30 fps. Choosing 60 fps while sharing leaves
       the running session at 30 fps; after Stop and Start Sharing it captures
       at 60 fps. Quit and reopen CropCast: the picker still shows 60 fps.
+- [ ] After Start Sharing,
+      `/usr/bin/log show --last 10m --style compact --predicate 'subsystem == "com.github.sv-tmueller.cropcast" AND category == "session"'`
+      shows `capture built at 30 fps` (`60` after choosing 60 fps and starting
+      again). Choosing 60 fps while a session runs adds no new line until the
+      next Start Sharing.
+- [ ] Measure the GPU load of a share at 30 fps and at 60 fps (for example
+      Activity Monitor > GPU History, WindowServer). If 30 fps shows no drop,
+      remove the "meant to lower the GPU load" sentence under Frame rate and
+      consider changing the default back to 60.
 - [ ] Quit CropCast from the app menu while sharing tears the session down:
       `system_profiler SPDisplaysDataType | grep -c CropCast` prints 0.

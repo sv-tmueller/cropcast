@@ -43,6 +43,10 @@ struct SharingDependencies {
                 // Read per session: a change applies from the next Start Sharing.
                 let settings = CaptureSettings(
                     framesPerSecond: CaptureFrameRateSetting.load(from: .standard))
+                // The only trace of the rate the capture really gets (the README
+                // checklist quotes the `log show` command for it).
+                SharingController.logger.notice(
+                    "capture built at \(settings.framesPerSecond, privacy: .public) fps")
                 let capture = RegionCapture(sourceDisplayID: id, settings: settings)
                 // Logging only; reacting to a stream that stopped by itself is batch 3.
                 capture.onStop = { error in
