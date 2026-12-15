@@ -28,14 +28,6 @@ public struct Zone: Equatable, Sendable {
 }
 
 extension SplitTree {
-    /// Every zone of the tree filling `frame` (the editor's view: nothing is
-    /// cut off), first child before second, depth first. Empty when `frame`
-    /// is unusable (not finite, or no area).
-    public func zones(in frame: CGRect) -> [Zone] {
-        guard let box = Box(frame) else { return [] }
-        return boxes(at: .root, in: box).map { Zone(path: $0.path, rect: $0.box.rect) }
-    }
-
     /// The zones to show and snap to: the zones of the tree filling `frame`,
     /// each cut to `visibleFrame` so none reaches under the menu bar or the
     /// Dock. A zone with no visible area is left out. Empty when either frame

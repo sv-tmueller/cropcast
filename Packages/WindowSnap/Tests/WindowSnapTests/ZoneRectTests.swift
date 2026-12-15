@@ -16,12 +16,12 @@ import Testing
     // MARK: rects from the frame
 
     @Test func aSingleZoneFillsTheFrame() {
-        let zones = SplitTree.zone.zones(in: frame)
+        let zones = SplitTree.zone.zones(frame: frame, visibleFrame: frame)
         #expect(zones == [Zone(path: .root, rect: frame)])
     }
 
     @Test func aVerticalLineMakesLeftAndRight() {
-        let zones = split(.down, 0.25).zones(in: frame)
+        let zones = split(.down, 0.25).zones(frame: frame, visibleFrame: frame)
         #expect(zones.map(\.path) == [NodePath([.first]), NodePath([.second])])
         #expect(rects(zones) == [
             CGRect(x: 0, y: 0, width: 250, height: 800),
@@ -30,7 +30,7 @@ import Testing
     }
 
     @Test func aHorizontalLineMakesTopAndBottom() {
-        let zones = split(.across, 0.25).zones(in: frame)
+        let zones = split(.across, 0.25).zones(frame: frame, visibleFrame: frame)
         #expect(rects(zones) == [
             CGRect(x: 0, y: 0, width: 1000, height: 200),
             CGRect(x: 0, y: 200, width: 1000, height: 600),
@@ -39,7 +39,7 @@ import Testing
 
     @Test func aLineMayStopAtAnotherLine() {
         // Left | (top over bottom): the horizontal line stops at the vertical one.
-        let zones = split(.down, 0.5, .zone, split(.across, 0.5)).zones(in: frame)
+        let zones = split(.down, 0.5, .zone, split(.across, 0.5)).zones(frame: frame, visibleFrame: frame)
         #expect(rects(zones) == [
             CGRect(x: 0, y: 0, width: 500, height: 800),
             CGRect(x: 500, y: 0, width: 500, height: 400),
@@ -49,7 +49,7 @@ import Testing
 
     @Test func rectsFollowTheFramesOrigin() {
         let offset = CGRect(x: -1920, y: 100, width: 1920, height: 1080)
-        let zones = split(.down, 0.5).zones(in: offset)
+        let zones = split(.down, 0.5).zones(frame: offset, visibleFrame: offset)
         #expect(rects(zones) == [
             CGRect(x: -1920, y: 100, width: 960, height: 1080),
             CGRect(x: -960, y: 100, width: 960, height: 1080),
@@ -58,7 +58,7 @@ import Testing
 
     @Test func neighbouringZonesShareTheirEdgeExactly() {
         let odd = CGRect(x: 0, y: 0, width: 1001, height: 777)
-        let zones = split(.down, 1.0 / 3.0, .zone, split(.down, 2.0 / 7.0)).zones(in: odd)
+        let zones = split(.down, 1.0 / 3.0, .zone, split(.down, 2.0 / 7.0)).zones(frame: odd, visibleFrame: odd)
         let edges = zones.map { ($0.rect.origin.x, $0.rect.origin.x + $0.rect.size.width) }
         #expect(edges[0].1 == edges[1].0)
         #expect(edges[1].1 == edges[2].0)
@@ -66,10 +66,15 @@ import Testing
     }
 
     @Test func anUnusableFrameHasNoZones() {
-        #expect(SplitTree.zone.zones(in: .zero).isEmpty)
-        #expect(SplitTree.zone.zones(in: CGRect(x: 0, y: 0, width: Double.nan, height: 10)).isEmpty)
-        #expect(SplitTree.zone.zones(in: CGRect(x: 0, y: 0, width: -10, height: 10)).isEmpty)
-        #expect(SplitTree.zone.zones(in: CGRect(x: Double.infinity, y: 0, width: 10, height: 10)).isEmpty)
+        let unusable = [
+            CGRect.zero,
+            CGRect(x: 0, y: 0, width: Double.nan, height: 10),
+            CGRect(x: 0, y: 0, width: -10, height: 10),
+            CGRect(x: Double.infinity, y: 0, width: 10, height: 10),
+        ]
+        for frame in unusable {
+            #expect(SplitTree.zone.zones(frame: frame, visibleFrame: frame).isEmpty)
+        }
     }
 
     // MARK: stop at the visible frame

@@ -6,7 +6,7 @@ import Testing
     private let frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
 
     private func widths(_ tree: SplitTree) -> [Double] {
-        tree.zones(in: frame).map { Double($0.rect.size.width) }
+        tree.zones(frame: frame, visibleFrame: frame).map { Double($0.rect.size.width) }
     }
 
     private func expectWidths(_ actual: [Double], _ expected: [Double]) {
@@ -34,7 +34,7 @@ import Testing
 
     @Test func columnsSpanTheFullHeight() {
         for template in [SnapTemplate.halves, .thirds, .oneTwoOne] {
-            for zone in template.tree.zones(in: frame) {
+            for zone in template.tree.zones(frame: frame, visibleFrame: frame) {
                 #expect(zone.rect.origin.y == 0)
                 #expect(zone.rect.size.height == 800)
             }

@@ -16,9 +16,9 @@ build on these types.
   zone's parent split (refused at the root), `movingLine(at:to:in:)` moves a
   line with detents at 1/2, 1/3 and 2/3 within 8 pt and stops where a zone
   would get under 200 pt. Zones are addressed by `NodePath`.
-- Geometry: `zones(in:)` (the editor's view) and `zones(frame:visibleFrame:)`
-  (zones cut to the visible frame, so none sits under the menu bar or Dock),
-  `Zone.hit(at:in:)` for the zone under the pointer.
+- Geometry: `zones(frame:visibleFrame:)` (zones cut to the visible frame, so
+  none sits under the menu bar or Dock), `Zone.hit(at:in:)` for the zone under
+  the pointer.
 - `SnapFrame.frame(in:acceptedSize:)`: the zone inset by 4 pt per side; when
   the app will not shrink that far, its accepted size is kept, anchored at the
   inset zone's top-left corner.

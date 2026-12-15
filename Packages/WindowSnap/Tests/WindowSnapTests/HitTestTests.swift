@@ -11,7 +11,7 @@ import Testing
             axis: .down, fraction: 0.5,
             first: .zone,
             second: .split(Split(axis: .across, fraction: 0.5, first: .zone, second: .zone))
-        )).zones(in: frame)
+        )).zones(frame: frame, visibleFrame: frame)
     }
 
     @Test func findsTheZoneUnderThePoint() {
