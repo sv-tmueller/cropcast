@@ -12,7 +12,9 @@ import WindowSnap
 /// there); it asks once at start. Prints the overlay window numbers and every snap.
 ///
 /// `--no-layout <displayID>` (repeatable; ids are printed at start) leaves a
-/// screen without a layout, so it shows no zones. While running, lines on
+/// screen without a layout, so it shows no zones. A screen connected while the
+/// demo runs gets Halves too (unless `--no-layout` names its id) and the demo
+/// prints `windowNumbers` again after every screen change. While running, lines on
 /// stdin change things live: `modifier shift|control|option|command` swaps the
 /// snap key without a restart, `quit` stops.
 @main
@@ -85,6 +87,52 @@ struct SnapDemo {
         }
     }
 
+    /// The ids of the screens the demo has already announced, so a screen is
+    /// given its layout once and a reconnected one keeps what it has.
+    @MainActor
+    final class SeenScreens {
+        var ids: Set<UInt32> = []
+    }
+
+    /// Gives every connected screen not seen before Halves, unless its id is
+    /// in `noLayout`, and prints one line per such screen.
+    static func assignLayouts(
+        to layouts: inout [CGDirectDisplayID: SplitTree], seen: SeenScreens, noLayout: Set<UInt32>, event: String
+    ) {
+        for screen in NSScreen.screens {
+            guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
+                  seen.ids.insert(id).inserted else { continue }
+            if noLayout.contains(id) {
+                print("\(event) id=\(id) frame=\(screen.frame) layout=none")
+            } else {
+                layouts[id] = SnapTemplate.halves.tree
+                print("\(event) id=\(id) frame=\(screen.frame) layout=halves")
+            }
+        }
+    }
+
+    /// After every screen change: new screens get Halves and `windowNumbers`
+    /// is printed again (the watcher adds a panel per new screen).
+    static func watchScreens(_ watcher: SnapWatcher, seen: SeenScreens, noLayout: Set<UInt32>) {
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                print("screens changed: \(NSScreen.screens.count) connected")
+                var layouts = watcher.layouts
+                assignLayouts(to: &layouts, seen: seen, noLayout: noLayout, event: "new display")
+                watcher.layouts = layouts
+                // One turn later, so the watcher's own observer has made the
+                // new screen's panel whatever the order of the two observers.
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        print("windowNumbers: \(watcher.windowNumbers)")
+                    }
+                }
+            }
+        }
+    }
+
     static func main() {
         setvbuf(stdout, nil, _IOLBF, 0)
         guard let options = parse(Array(CommandLine.arguments.dropFirst())) else {
@@ -103,15 +151,8 @@ struct SnapDemo {
         app.setActivationPolicy(.accessory)
 
         var layouts: [CGDirectDisplayID: SplitTree] = [:]
-        for screen in NSScreen.screens {
-            guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { continue }
-            if options.noLayout.contains(id) {
-                print("display id=\(id) frame=\(screen.frame) layout=none")
-            } else {
-                layouts[id] = SnapTemplate.halves.tree
-                print("display id=\(id) frame=\(screen.frame) layout=halves")
-            }
-        }
+        let seen = SeenScreens()
+        assignLayouts(to: &layouts, seen: seen, noLayout: options.noLayout, event: "display")
 
         let watcher = SnapWatcher()
         watcher.didSnap = { displayID, frame in
@@ -122,6 +163,7 @@ struct SnapDemo {
         print("drag a window with \(options.modifier.rawValue) held; release the key to cancel; Ctrl-C to quit")
         print("stdin: `modifier shift|control|option|command` changes the key live, `quit` stops")
         listenForCommands(watcher)
+        watchScreens(watcher, seen: seen, noLayout: options.noLayout)
 
         if let seconds = options.seconds {
             DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(seconds)) {
