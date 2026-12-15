@@ -22,7 +22,7 @@ struct Box: Equatable {
         bottom = y + h
     }
 
-    private init(left: Double, top: Double, right: Double, bottom: Double) {
+    fileprivate init(left: Double, top: Double, right: Double, bottom: Double) {
         self.left = left
         self.top = top
         self.right = right
@@ -52,5 +52,18 @@ struct Box: Equatable {
             return (Box(left: left, top: top, right: right, bottom: edge),
                     Box(left: left, top: edge, right: right, bottom: bottom))
         }
+    }
+}
+
+extension Box {
+    /// The overlap of two boxes; nil when it has no area (boxes that only
+    /// touch do not overlap).
+    func intersection(_ other: Box) -> Box? {
+        let left = max(self.left, other.left)
+        let top = max(self.top, other.top)
+        let right = min(self.right, other.right)
+        let bottom = min(self.bottom, other.bottom)
+        guard left < right, top < bottom else { return nil }
+        return Box(left: left, top: top, right: right, bottom: bottom)
     }
 }
