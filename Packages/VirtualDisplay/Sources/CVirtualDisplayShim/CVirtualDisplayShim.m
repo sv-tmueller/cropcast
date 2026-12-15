@@ -20,9 +20,8 @@ NSErrorDomain const CVDShimErrorDomain = @"CVDShimErrorDomain";
 static const unsigned int kVendorID = 0xC0C0;
 static const unsigned int kProductID = 0xCA57;
 static const unsigned int kSerialNum = 0x0001;
-// A 27 inch 16:9 panel, about 109 ppi at 2560x1440.
-static const CGFloat kPanelWidthMM = 597.0;
-static const CGFloat kPanelHeightMM = 336.0;
+// The physical size (sizeInMillimeters) is computed from the pixel size in
+// Swift (VirtualDisplaySize.millimeters) and passed in.
 
 static BOOL Fail(NSError **error, CVDShimErrorCode code, NSString *message) {
     if (error) {
@@ -54,11 +53,15 @@ static BOOL ClassRespondsToAll(Class cls, NSArray<NSString *> *selectors) {
 + (nullable instancetype)createWithName:(NSString *)name
                                   width:(uint32_t)width
                                  height:(uint32_t)height
+                       widthMillimeters:(double)widthMM
+                      heightMillimeters:(double)heightMM
                             refreshRate:(double)refreshRate
                                   error:(NSError **)error {
     return [self createWithName:name
                           width:width
                          height:height
+               widthMillimeters:widthMM
+              heightMillimeters:heightMM
                     refreshRate:refreshRate
                displayClassName:@"CGVirtualDisplay"
             descriptorClassName:@"CGVirtualDisplayDescriptor"
@@ -70,6 +73,8 @@ static BOOL ClassRespondsToAll(Class cls, NSArray<NSString *> *selectors) {
 + (nullable instancetype)createWithName:(NSString *)name
                                   width:(uint32_t)width
                                  height:(uint32_t)height
+                       widthMillimeters:(double)widthMM
+                      heightMillimeters:(double)heightMM
                             refreshRate:(double)refreshRate
                        displayClassName:(NSString *)displayClassName
                     descriptorClassName:(NSString *)descriptorClassName
@@ -119,7 +124,7 @@ static BOOL ClassRespondsToAll(Class cls, NSArray<NSString *> *selectors) {
         descriptor.serialNum = kSerialNum;
         descriptor.maxPixelsWide = width;
         descriptor.maxPixelsHigh = height;
-        descriptor.sizeInMillimeters = CGSizeMake(kPanelWidthMM, kPanelHeightMM);
+        descriptor.sizeInMillimeters = CGSizeMake(widthMM, heightMM);
         descriptor.redPrimary = CGPointMake(0.64, 0.33);
         descriptor.greenPrimary = CGPointMake(0.30, 0.60);
         descriptor.bluePrimary = CGPointMake(0.15, 0.06);

@@ -1,7 +1,7 @@
 # VirtualDisplay
 
-Creates and removes a virtual display named "CropCast" (2560x1440, 60 Hz,
-non-HiDPI) with the private `CGVirtualDisplay` API, so screen-sharing tools such
+Creates and removes a virtual display named "CropCast" (2560x1440 by default,
+or any even size from 360 to 16384 pixels per side; 60 Hz, non-HiDPI) with the private `CGVirtualDisplay` API, so screen-sharing tools such
 as Teams list it as a screen. It also places the display in the arrangement so
 it touches the main display only at its bottom-left corner.
 
@@ -10,17 +10,24 @@ Standalone SwiftPM package. No dependency on other CropCast modules.
 ## API
 
 ```swift
-let display = try await VirtualDisplay.start()   // throws VirtualDisplayError
+let display = try await VirtualDisplay.start()   // throws VirtualDisplayError; 2560x1440
+let wide = try await VirtualDisplay.start(width: 1920, height: 1440)   // another size
 display.displayID                                // CGDirectDisplayID
 display.stop()                                   // safe to call twice; also on deinit
 ```
+
+`width` and `height` are pixels. Both must be even and between 360 and 16384
+(`VirtualDisplaySize.validate(width:height:)` is the pure check); anything else
+throws `.invalidSize` before anything is created. The size is fixed for the life
+of the display; there is no resize.
 
 `start()` is all-or-nothing: it creates the display, waits (up to about 2 s)
 until it shows up in `CGGetActiveDisplayList`, then moves it into place. On any
 failure nothing is left behind.
 
 `VirtualDisplayError`: `apiUnavailable(String)`, `creationFailed(String)`,
-`settingsRejected`, `didNotComeOnline`, `placementFailed(CGError)`. It conforms
+`settingsRejected`, `didNotComeOnline`, `placementFailed(CGError)`,
+`invalidSize(width:height:)`. It conforms
 to `LocalizedError`, so `error.localizedDescription` is a readable sentence for
 each case.
 
@@ -62,11 +69,17 @@ reconfiguration. The integration batch owns that.
 swift build --package-path Packages/VirtualDisplay
 scripts/swift-test.sh Packages/VirtualDisplay
 swift run --package-path Packages/VirtualDisplay vdisplay-demo --seconds 30
+# other sizes, for the Teams test (bad input prints usage and exits 2)
+swift run --package-path Packages/VirtualDisplay vdisplay-demo --size 1920x1440 --seconds 120
 # start/stop 5 times in one process; exit 1 if any stop leaves the display
 swift run --package-path Packages/VirtualDisplay vdisplay-demo --cycles 5 --seconds 1
 # D1 check: must print nothing (no direct link to the private classes)
 nm -um Packages/VirtualDisplay/.build/debug/vdisplay-demo | grep 'OBJC_CLASS_\$_CGVirtualDisplay'
 ```
+
+`--size WxH` creates the display at that pixel size (default 2560x1440) and logs
+it. It is checked like `start(width:height:)`: a malformed size, an odd side or a
+side outside 360 to 16384 prints usage and exits 2.
 
 Unit tests never create a real display (the failure-path tests inject bogus
 class names). The demo is the real-path check: it logs the active display count
@@ -88,5 +101,14 @@ Run from a GUI terminal session, not over SSH.
       requested vs actual bounds; note what macOS did.
 - [ ] While it runs, the Teams share picker lists one more screen (it may be
       named "Screen N" rather than "CropCast").
+- [ ] `vdisplay-demo --size 1920x1440 --seconds 30` exits 0 and System Settings >
+      Displays lists CropCast at 1920x1440. `--size 1921x1440`, `--size 1920`,
+      `--size 200x200` each print usage and exit 2 without creating a display.
+- [ ] **Teams test** (from `docs/superpowers/specs/2026-12-14-cropcast-frame-shape-design.md`,
+      before the frame shape app wiring is built). Run `vdisplay-demo --size 1920x1440 --seconds 300`,
+      then again with `--size 2000x1100`; in a real Teams call share that screen each time.
+      - Pass: Teams shares it and viewers see the whole screen without bars or crop.
+      - Teams adds bars but still shares: acceptable; note it in this README.
+      - Teams refuses a non-16:9 screen: stop and bring it back to the owner.
 - [ ] After the demo exits, the display is gone from System Settings > Displays.
 - [ ] Ctrl-C during the run also removes the display.

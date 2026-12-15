@@ -11,6 +11,7 @@ struct ErrorMessageTests {
         .settingsRejected,
         .didNotComeOnline,
         .placementFailed(CGError(rawValue: 1001)!),
+        .invalidSize(width: 1921, height: 100),
     ]
 
     private static func description(_ error: VirtualDisplayError) -> String? {

@@ -16,6 +16,9 @@ public enum VirtualDisplayError: Error, Equatable, Sendable {
     case didNotComeOnline
     /// Moving the display into place in the arrangement failed.
     case placementFailed(CGError)
+    /// The requested pixel size is not usable (odd, below 360 or above 16384
+    /// per side). Nothing was created.
+    case invalidSize(width: Int, height: Int)
 }
 
 extension VirtualDisplayError: LocalizedError {
@@ -31,6 +34,8 @@ extension VirtualDisplayError: LocalizedError {
             return "The virtual display did not come online in time. A common cause is a host process that does not run the AppKit event loop (NSApplication.run()) for its whole life once it calls start()."
         case .placementFailed(let error):
             return "The virtual display could not be placed in the display arrangement (CGError \(error.rawValue))."
+        case .invalidSize(let width, let height):
+            return "The virtual display size \(width)x\(height) is not usable: each side must be even and between \(VirtualDisplaySize.minimumSide) and \(VirtualDisplaySize.maximumSide) pixels."
         }
     }
 }
@@ -50,7 +55,8 @@ struct ShimClassNames: Sendable {
         settings: "CGVirtualDisplaySettings")
 }
 
-/// A 2560x1440 @ 60 Hz, non-HiDPI virtual display named "CropCast".
+/// A 60 Hz, non-HiDPI virtual display named "CropCast", 2560x1440 unless
+/// `start(width:height:)` asks for another size.
 ///
 /// The display exists for as long as this object does: `stop()` or releasing
 /// the last reference removes it. Sleep and display-change handling
@@ -67,33 +73,54 @@ struct ShimClassNames: Sendable {
 @MainActor
 public final class VirtualDisplay {
     static let name = "CropCast"
-    static let width: UInt32 = 2560
-    static let height: UInt32 = 1440
     static let refreshRate: Double = 60
 
     public let displayID: CGDirectDisplayID
+    /// The pixel size the display was created with, used to place it.
+    private let width: Int
+    private let height: Int
     /// Where `start()` asked macOS to put the display (CoreGraphics global
     /// coordinates). macOS may adjust it; compare with `CGDisplayBounds`.
     public private(set) var requestedOrigin: CGPoint = .zero
     private var shim: VirtualDisplayShim?
 
-    private init(shim: VirtualDisplayShim) {
+    private init(shim: VirtualDisplayShim, width: Int, height: Int) {
         self.displayID = shim.displayID
+        self.width = width
+        self.height = height
         self.shim = shim
     }
 
     /// Creates the display, waits for it to come online and places it at the
     /// bottom-left corner of the main display. All-or-nothing: on failure
     /// nothing is left behind.
-    public static func start() async throws(VirtualDisplayError) -> VirtualDisplay {
-        try await start(classNames: .standard)
+    ///
+    /// `width` and `height` are pixels, each even and between 360 and 16384;
+    /// anything else throws `.invalidSize` before anything is created. The
+    /// size cannot change while the display runs.
+    public static func start(
+        width: Int = VirtualDisplaySize.defaultWidth,
+        height: Int = VirtualDisplaySize.defaultHeight
+    ) async throws(VirtualDisplayError) -> VirtualDisplay {
+        try await start(width: width, height: height, classNames: .standard)
     }
 
-    static func start(classNames: ShimClassNames) async throws(VirtualDisplayError) -> VirtualDisplay {
+    static func start(
+        width: Int = VirtualDisplaySize.defaultWidth,
+        height: Int = VirtualDisplaySize.defaultHeight,
+        classNames: ShimClassNames
+    ) async throws(VirtualDisplayError) -> VirtualDisplay {
+        if let invalid = VirtualDisplaySize.validate(width: width, height: height) {
+            throw invalid
+        }
+        let millimeters = VirtualDisplaySize.millimeters(width: width, height: height)
         let shim: VirtualDisplayShim
         do {
+            // Validated above, so both fit in UInt32.
             shim = try VirtualDisplayShim.create(
-                withName: name, width: width, height: height, refreshRate: refreshRate,
+                withName: name, width: UInt32(width), height: UInt32(height),
+                widthMillimeters: millimeters.width, heightMillimeters: millimeters.height,
+                refreshRate: refreshRate,
                 displayClassName: classNames.display,
                 descriptorClassName: classNames.descriptor,
                 modeClassName: classNames.mode,
@@ -104,7 +131,7 @@ public final class VirtualDisplay {
 
         // From here on, any failure drops `display`, which releases the shim
         // and removes the display again.
-        let display = VirtualDisplay(shim: shim)
+        let display = VirtualDisplay(shim: shim, width: width, height: height)
         guard await display.waitUntilOnline() else {
             throw .didNotComeOnline
         }
@@ -147,7 +174,7 @@ public final class VirtualDisplay {
         let main = CGDisplayBounds(CGMainDisplayID())
         let origin = Placement.origin(
             mainBounds: main,
-            displaySize: CGSize(width: Double(Self.width), height: Double(Self.height)))
+            displaySize: CGSize(width: Double(width), height: Double(height)))
         requestedOrigin = origin
 
         var config: CGDisplayConfigRef?
