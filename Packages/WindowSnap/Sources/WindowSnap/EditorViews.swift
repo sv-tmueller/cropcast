@@ -1,26 +1,84 @@
 #if canImport(AppKit)
 import AppKit
 
-/// A small button that runs a closure. It never takes keyboard focus, so
-/// Return and Esc always reach the editor and never press a button.
+/// The colours of the mockup (EditorOnScreen).
+@MainActor
+enum EditorPalette {
+    static let selectedBorder = NSColor(srgbRed: 143.0 / 255, green: 184.0 / 255, blue: 255.0 / 255, alpha: 1)
+    static let selectedFill = NSColor(srgbRed: 64.0 / 255, green: 132.0 / 255, blue: 255.0 / 255, alpha: 0.30)
+    static let zoneBarBackground = NSColor(srgbRed: 30.0 / 255, green: 30.0 / 255, blue: 32.0 / 255, alpha: 0.92)
+    static let zoneBarButton = NSColor(srgbRed: 58.0 / 255, green: 58.0 / 255, blue: 60.0 / 255, alpha: 1)
+    static let toolbarBackground = NSColor(srgbRed: 245.0 / 255, green: 245.0 / 255, blue: 247.0 / 255, alpha: 0.96)
+    static let toolbarText = NSColor(srgbRed: 0.11, green: 0.11, blue: 0.12, alpha: 1)
+    static let toolbarBorder = NSColor(srgbRed: 0.72, green: 0.72, blue: 0.74, alpha: 1)
+    static let done = NSColor(srgbRed: 47.0 / 255, green: 111.0 / 255, blue: 214.0 / 255, alpha: 1)
+}
+
+/// How a `ClosureButton` looks.
+enum EditorButtonStyle {
+    /// In the zone bar: white on dark grey.
+    case bar
+    /// Toolbar Cancel: white with a grey border.
+    case cancel
+    /// Toolbar Done: filled blue, bold white.
+    case done
+}
+
+/// A small flat button that runs a closure. It never takes keyboard focus, so
+/// Return and Esc always reach the editor and never press a button, and it
+/// accepts the click that makes its window key.
 final class ClosureButton: NSButton {
     var onPress: (() -> Void)?
 
-    init(title: String) {
+    init(title: String, style: EditorButtonStyle) {
         super.init(frame: .zero)
         self.title = title
-        bezelStyle = .rounded
-        controlSize = .small
-        font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        isBordered = false
+        wantsLayer = true
         target = self
         action = #selector(ClosureButton.pressed)
+
+        let textColor: NSColor
+        switch style {
+        case .bar:
+            layer?.backgroundColor = EditorPalette.zoneBarButton.cgColor
+            layer?.cornerRadius = 6
+            textColor = .white
+        case .cancel:
+            layer?.backgroundColor = NSColor.white.cgColor
+            layer?.cornerRadius = 7
+            layer?.borderWidth = 1
+            layer?.borderColor = EditorPalette.toolbarBorder.cgColor
+            textColor = EditorPalette.toolbarText
+        case .done:
+            layer?.backgroundColor = EditorPalette.done.cgColor
+            layer?.cornerRadius = 7
+            textColor = .white
+        }
+        let font = NSFont.systemFont(ofSize: 12, weight: style == .done ? .bold : .regular)
+        attributedTitle = NSAttributedString(string: title, attributes: [.foregroundColor: textColor, .font: font])
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override var acceptsFirstResponder: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override var isEnabled: Bool {
+        didSet { alphaValue = isEnabled ? 1 : 0.4 }
+    }
+
+    override var intrinsicContentSize: NSSize {
+        let size = super.intrinsicContentSize
+        return NSSize(width: size.width + 20, height: max(size.height + 8, 24))
+    }
 
     @objc private func pressed() { onPress?() }
+}
+
+/// The "Start from…" pull-down. Accepts the click that makes its window key.
+final class TemplatePopUpButton: NSPopUpButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// The target of a menu item: runs a closure. Menu items do not retain their
@@ -36,22 +94,29 @@ final class ClosureTarget: NSObject {
     @objc func fire() { run() }
 }
 
-/// A rounded translucent bar holding a row or column of controls. Clicks on
-/// its background are swallowed, so they never select the zone below it.
-class EditorBarView: NSVisualEffectView {
+/// A rounded panel with a shadow holding a row or column of controls. Clicks
+/// on its background are swallowed, so they never select the zone below it.
+class EditorBarView: NSView {
     private let stack = NSStackView()
+    private let minHeight: CGFloat
 
-    init(orientation: NSUserInterfaceLayoutOrientation, views: [NSView]) {
+    init(
+        orientation: NSUserInterfaceLayoutOrientation, views: [NSView],
+        background: NSColor, cornerRadius: CGFloat, insets: NSEdgeInsets, spacing: CGFloat, minHeight: CGFloat = 0
+    ) {
+        self.minHeight = minHeight
         super.init(frame: .zero)
-        material = .hudWindow
-        blendingMode = .withinWindow
-        state = .active
         wantsLayer = true
-        layer?.cornerRadius = 10
-        layer?.masksToBounds = true
+        layer?.backgroundColor = background.cgColor
+        layer?.cornerRadius = cornerRadius
+        layer?.shadowColor = NSColor.black.cgColor
+        layer?.shadowOpacity = 0.35
+        layer?.shadowRadius = 8
+        layer?.shadowOffset = CGSize(width: 0, height: -2)
         stack.orientation = orientation
-        stack.spacing = 6
-        stack.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
+        stack.alignment = orientation == .vertical ? .width : .centerY
+        stack.spacing = spacing
+        stack.edgeInsets = insets
         for view in views { stack.addArrangedSubview(view) }
         addSubview(stack)
         fit()
@@ -61,7 +126,8 @@ class EditorBarView: NSVisualEffectView {
 
     /// Sizes the bar to its controls; call again after the controls change.
     func fit() {
-        let size = stack.fittingSize
+        let fitting = stack.fittingSize
+        let size = NSSize(width: fitting.width, height: max(fitting.height, minHeight))
         stack.frame = NSRect(origin: .zero, size: size)
         setFrameSize(size)
     }
@@ -70,20 +136,24 @@ class EditorBarView: NSVisualEffectView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// The small bar beside the selected zone: Split across, Split down, Merge.
+/// The small bar inside the selected zone: Split across, Split down, Merge.
 final class ZoneActionBar: EditorBarView {
     let acrossButton: ClosureButton
     let downButton: ClosureButton
     let mergeButton: ClosureButton
 
     init() {
-        let across = ClosureButton(title: "Split across")
-        let down = ClosureButton(title: "Split down")
-        let merge = ClosureButton(title: "Merge")
+        let across = ClosureButton(title: "Split across", style: .bar)
+        let down = ClosureButton(title: "Split down", style: .bar)
+        let merge = ClosureButton(title: "Merge", style: .bar)
         acrossButton = across
         downButton = down
         mergeButton = merge
-        super.init(orientation: .vertical, views: [across, down, merge])
+        super.init(
+            orientation: .vertical, views: [across, down, merge],
+            background: EditorPalette.zoneBarBackground, cornerRadius: 9,
+            insets: NSEdgeInsets(top: 6, left: 6, bottom: 6, right: 6), spacing: 6
+        )
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -95,24 +165,33 @@ final class ZoneActionBar: EditorBarView {
     }
 }
 
-/// The one toolbar: "Start from…", Cancel, Done.
+/// The one toolbar: "Editing: <screen>", "Start from…", Cancel, Done.
 final class EditorToolbarView: EditorBarView {
-    let templateButton: NSPopUpButton
+    let titleLabel: NSTextField
+    let templateButton: TemplatePopUpButton
     let cancelButton: ClosureButton
     let doneButton: ClosureButton
     var onTemplate: ((SnapTemplate) -> Void)?
     private var targets: [ClosureTarget] = []
 
     init() {
-        let templates = NSPopUpButton(frame: .zero, pullsDown: true)
+        let title = NSTextField(labelWithString: "Editing")
+        title.font = NSFont.boldSystemFont(ofSize: 13)
+        title.textColor = EditorPalette.toolbarText
+        let templates = TemplatePopUpButton(frame: .zero, pullsDown: true)
         templates.controlSize = .small
-        templates.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        let cancel = ClosureButton(title: "Cancel")
-        let done = ClosureButton(title: "Done")
+        templates.font = NSFont.systemFont(ofSize: 12)
+        let cancel = ClosureButton(title: "Cancel", style: .cancel)
+        let done = ClosureButton(title: "Done", style: .done)
+        titleLabel = title
         templateButton = templates
         cancelButton = cancel
         doneButton = done
-        super.init(orientation: .horizontal, views: [templates, cancel, done])
+        super.init(
+            orientation: .horizontal, views: [title, templates, cancel, done],
+            background: EditorPalette.toolbarBackground, cornerRadius: 12,
+            insets: NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 10), spacing: 10, minHeight: 44
+        )
 
         // The first item of a pull-down menu is its title.
         let menu = NSMenu()
@@ -129,6 +208,11 @@ final class EditorToolbarView: EditorBarView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    func setScreenName(_ name: String) {
+        titleLabel.stringValue = "Editing: \(name)"
+        fit()
+    }
 }
 
 extension SnapTemplate {
@@ -156,19 +240,25 @@ final class EditorCanvasView: NSView {
     private var draggedLine: NodePath?
     private let zoneBar = ZoneActionBar()
     private let toolbar = EditorToolbarView()
+    private let hint = NSTextField(labelWithString: "Click a zone to select it. Drag a line's handle to move it. Esc cancels.")
 
     /// Size of a handle (the grabbable pill in the middle of a line), along
     /// and across its line; the hit area is a few points larger.
     private static let handleLength: CGFloat = 40
-    private static let handleThickness: CGFloat = 12
+    private static let handleThickness: CGFloat = 14
     private static let handleSlop: CGFloat = 6
 
     init() {
         super.init(frame: .zero)
         addSubview(zoneBar)
         addSubview(toolbar)
+        addSubview(hint)
+        hint.font = NSFont.systemFont(ofSize: 13)
+        hint.textColor = NSColor.white.withAlphaComponent(0.75)
+        hint.sizeToFit()
         zoneBar.isHidden = true
         toolbar.isHidden = true
+        hint.isHidden = true
         zoneBar.acrossButton.onPress = { [weak self] in self?.editor?.splitSelected(.across) }
         zoneBar.downButton.onPress = { [weak self] in self?.editor?.splitSelected(.down) }
         zoneBar.mergeButton.onPress = { [weak self] in self?.editor?.mergeSelected() }
@@ -186,10 +276,11 @@ final class EditorCanvasView: NSView {
 
     /// Shows `state` for the screen with `screenKey`. The window must already
     /// have the screen's frame.
-    func update(state: LayoutEditorState, screenKey: String, showsToolbar: Bool) {
+    func update(state: LayoutEditorState, screenKey: String, screenName: String, showsToolbar: Bool) {
         self.state = state
         self.screenKey = screenKey
         self.showsToolbar = showsToolbar
+        if showsToolbar { toolbar.setScreenName(screenName) }
         layoutBars()
         needsDisplay = true
     }
@@ -227,22 +318,31 @@ final class EditorCanvasView: NSView {
         guard let state, let screen else {
             zoneBar.isHidden = true
             toolbar.isHidden = true
+            hint.isHidden = true
             return
         }
         if let selection = state.selection, selection.screenKey == screenKey,
            let zone = state.zones(for: screenKey).first(where: { $0.path == selection.path }) {
             zoneBar.apply(state.actions)
+            // Inside the zone, near its top-left corner (the mockup: about
+            // 24 pt in and 38 pt down), kept inside a small zone.
             let rect = local(zone.rect)
             let size = zoneBar.frame.size
-            zoneBar.setFrameOrigin(CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
+            zoneBar.setFrameOrigin(CGPoint(
+                x: max(rect.minX, min(rect.minX + 24, rect.maxX - size.width)),
+                y: max(rect.minY, min(rect.minY + 38, rect.maxY - size.height))
+            ))
             zoneBar.isHidden = false
         } else {
             zoneBar.isHidden = true
         }
         toolbar.isHidden = !showsToolbar
+        hint.isHidden = !showsToolbar
         if showsToolbar {
             let belowMenuBar = screen.visibleFrame.origin.y - screen.frame.origin.y
             toolbar.setFrameOrigin(CGPoint(x: (bounds.width - toolbar.frame.width) / 2, y: belowMenuBar + 12))
+            let aboveDock = screen.visibleFrame.origin.y + screen.visibleFrame.height - screen.frame.origin.y
+            hint.setFrameOrigin(CGPoint(x: bounds.width - hint.frame.width - 24, y: aboveDock - hint.frame.height - 24))
         }
     }
 
@@ -257,11 +357,19 @@ final class EditorCanvasView: NSView {
             let selected = state.selection == EditorSelection(screenKey: screenKey, path: zone.path)
             let shown = local(SnapFrame.frame(in: zone.rect) ?? zone.rect)
             let path = NSBezierPath(roundedRect: shown, xRadius: 8, yRadius: 8)
-            let tint = selected ? NSColor.controlAccentColor : NSColor.white
-            tint.withAlphaComponent(selected ? 0.45 : 0.22).setFill()
-            path.fill()
-            tint.withAlphaComponent(selected ? 0.95 : 0.8).setStroke()
-            path.lineWidth = 2
+            if selected {
+                EditorPalette.selectedFill.setFill()
+                path.fill()
+                EditorPalette.selectedBorder.setStroke()
+                path.lineWidth = 2
+            } else {
+                NSColor.white.withAlphaComponent(0.06).setFill()
+                path.fill()
+                NSColor.white.withAlphaComponent(0.45).setStroke()
+                path.lineWidth = 1
+                let dashes: [CGFloat] = [5, 4]
+                path.setLineDash(dashes, count: dashes.count, phase: 0)
+            }
             path.stroke()
         }
 
@@ -270,17 +378,22 @@ final class EditorCanvasView: NSView {
             let path = NSBezierPath()
             path.move(to: local(line.start))
             path.line(to: local(line.end))
-            path.lineWidth = 3
-            NSColor.white.withAlphaComponent(0.9).setStroke()
+            path.lineWidth = 4
+            path.lineCapStyle = .round
+            NSColor.white.setStroke()
             path.stroke()
         }
         for line in lines {
-            let pill = NSBezierPath(roundedRect: handleRect(for: line), xRadius: 6, yRadius: 6)
+            NSGraphicsContext.saveGraphicsState()
+            let shadow = NSShadow()
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
+            shadow.shadowBlurRadius = 4
+            shadow.shadowOffset = NSSize(width: 0, height: -1)
+            shadow.set()
+            let pill = NSBezierPath(roundedRect: handleRect(for: line), xRadius: 7, yRadius: 7)
             NSColor.white.setFill()
             pill.fill()
-            NSColor.black.withAlphaComponent(0.35).setStroke()
-            pill.lineWidth = 1
-            pill.stroke()
+            NSGraphicsContext.restoreGraphicsState()
         }
     }
 
@@ -340,6 +453,15 @@ final class EditorWindow: NSWindow {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    /// Return and Esc act; every other key equivalent is swallowed, so while
+    /// the editor is open Cmd-, Cmd-Q, Cmd-W and the rest of the main menu do
+    /// nothing (they would open Settings underneath and steal key focus, or
+    /// quit without the editor's completion).
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        canvas.editor?.handle(EditorKey(keyCode: event.keyCode))
+        return true
+    }
 
     /// The window covers a whole screen including the menu bar; never let AppKit move it.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }

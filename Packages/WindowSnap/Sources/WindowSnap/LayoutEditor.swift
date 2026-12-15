@@ -45,7 +45,10 @@ public final class LayoutEditor {
     private var windows: [UInt32: EditorWindow] = [:]
     private var order: [UInt32] = []
     /// While open: the display each editor window is showing, and its key.
-    private var shown: [(display: UInt32, key: String)] = []
+    private var shown: [(display: UInt32, key: String, name: String)] = []
+    /// The app that was in front when the editor opened (never CropCast
+    /// itself), brought back when it closes.
+    private var previousApp: NSRunningApplication?
     private var state: LayoutEditorState?
     private var completion: (([String: SplitTree?]?) -> Void)?
     private var screenObserver: NSObjectProtocol?
@@ -65,7 +68,9 @@ public final class LayoutEditor {
     /// Cancel or Esc.
     ///
     /// `layouts` holds the stored layout per screen key; a screen without an
-    /// entry starts as a single zone. Returns false, without calling
+    /// entry starts as a single zone. The result holds only the screens shown
+    /// when the editor opened (a key missing from it means "unchanged"); of
+    /// two displays with the same key only the first is shown. Returns false, without calling
     /// `completion`, when the editor is already open or there is no screen.
     @discardableResult
     public func open(layouts: [String: SplitTree], completion: @escaping ([String: SplitTree?]?) -> Void) -> Bool {
@@ -75,17 +80,19 @@ public final class LayoutEditor {
 
         var screens: [EditorScreen] = []
         var appKitFrames: [CGRect] = []
-        var displays: [(display: UInt32, key: String)] = []
+        var displays: [(display: UInt32, key: String, name: String)] = []
         for screen in NSScreen.screens {
             guard let id = Self.displayID(of: screen), !isVirtualDisplay(id) else { continue }
             let key = screenKey(id)
+            // One canvas and one toolbar per key.
+            guard !screens.contains(where: { $0.key == key }) else { continue }
             screens.append(EditorScreen(
                 key: key,
                 frame: GlobalSpace.flip(screen.frame, primaryHeight: primaryHeight),
                 visibleFrame: GlobalSpace.flip(screen.visibleFrame, primaryHeight: primaryHeight)
             ))
             appKitFrames.append(screen.frame)
-            displays.append((id, key))
+            displays.append((id, key, screen.localizedName))
         }
         guard !screens.isEmpty else { return false }
 
@@ -105,6 +112,8 @@ public final class LayoutEditor {
 
         // Accessory apps are not active and have no key window: activate on
         // purpose and make the toolbar's window key so Return and Esc arrive.
+        let front = NSWorkspace.shared.frontmostApplication
+        previousApp = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
         NSApp.activate()
         for entry in displays { windows[entry.display]?.orderFrontRegardless() }
         let keyDisplay = displays[toolbarIndex].display
@@ -178,7 +187,8 @@ public final class LayoutEditor {
         guard let state else { return }
         for entry in shown {
             windows[entry.display]?.canvas.update(
-                state: state, screenKey: entry.key, showsToolbar: entry.key == state.toolbarScreenKey
+                state: state, screenKey: entry.key, screenName: entry.name,
+                showsToolbar: entry.key == state.toolbarScreenKey
             )
         }
         // A bar's control may have been used: keys belong to the canvas.
@@ -194,6 +204,9 @@ public final class LayoutEditor {
         isOpen = false
         shown = []
         for window in windows.values where window.isVisible { window.orderOut(nil) }
+        // Hand keyboard focus back to the app that was in front.
+        _ = previousApp?.activate()
+        previousApp = nil
         let result: [String: SplitTree?]?
         switch outcome {
         case .saved(let layouts):
