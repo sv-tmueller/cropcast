@@ -12,7 +12,7 @@ public struct FrameRegion: Equatable, Sendable {
     }
 }
 
-/// The movable, resizable 16:9 frame drawn on a display.
+/// The movable, resizable frame drawn on a display: 16:9 by default, or 4:3 or free (`shape`).
 ///
 /// The frame is four thin border panels placed *inside* the region rect, so no
 /// window covers the interior: clicks, scrolls and drags always reach the app below.
@@ -20,8 +20,8 @@ public struct FrameRegion: Equatable, Sendable {
 /// `show(on:)` or `apply(preset:on:)`.
 @MainActor
 public final class FrameOverlay {
-    /// Called on first placement, on every drag step that changes the rect and on
-    /// each preset. Identical regions are skipped.
+    /// Called on first placement, on every drag step that changes the rect, on
+    /// each preset and when a new `shape` changes the rect. Identical regions are skipped.
     public var regionDidChange: ((FrameRegion) -> Void)?
 
     /// The current region; nil until the frame was placed for the first time.
@@ -39,6 +39,28 @@ public final class FrameOverlay {
         didSet {
             guard style != oldValue else { return }
             for panel in panels { panel.borderView.style = style }
+        }
+    }
+
+    /// The frame's shape: `.sixteenNine` (default), `.fourThree` or `.free`.
+    ///
+    /// Setting it while idle re-fits the current region on its display like a
+    /// shape switch (same centre and height, new width, clamped to the display),
+    /// fires `regionDidChange` if the rect changed, saves, and cancels a drag in
+    /// progress. Before the first placement it is only stored and used by
+    /// `show(on:)` and `apply(preset:on:)`. It never recreates a panel, so
+    /// `windowNumbers` stay valid. While `style` is `.live` (a share session is
+    /// running) the shape is fixed: a new value is ignored and the property keeps
+    /// its old one. RegionFrame does not persist the shape; the app owns that.
+    public var shape: RegionShape = .sixteenNine {
+        didSet {
+            guard shape != oldValue else { return }
+            guard style == .idle else {
+                shape = oldValue
+                return
+            }
+            drag = nil
+            refitToShape()
         }
     }
 
@@ -96,11 +118,11 @@ public final class FrameOverlay {
     public func show(on display: CGDirectDisplayID? = nil) {
         guard let target = resolveDisplay(display) else { return }
         if let current = region, current.displayID == target.id {
-            place(FrameRegion(displayID: target.id, rect: FrameGeometry.clamp(current.rect, to: target.screen.frame)))
+            place(FrameRegion(displayID: target.id, rect: FrameGeometry.clamp(current.rect, to: target.screen.frame, shape: shape)))
         } else {
             let state = store.load()
             let key = DisplayIdentity.key(for: target.id)
-            let rect = FrameGeometry.restore(local: state.localRect(forDisplay: key), in: target.screen.frame)
+            let rect = FrameGeometry.restore(local: state.localRect(forDisplay: key), in: target.screen.frame, shape: shape)
             place(FrameRegion(displayID: target.id, rect: rect))
         }
         for panel in panels { panel.orderFrontRegardless() }
@@ -120,7 +142,16 @@ public final class FrameOverlay {
     /// Never changes whether the frame is visible.
     public func apply(preset: RegionPreset, on display: CGDirectDisplayID? = nil) {
         guard let target = resolveDisplay(display) else { return }
-        place(FrameRegion(displayID: target.id, rect: FrameGeometry.preset(preset, in: target.screen.frame)))
+        let rect = FrameGeometry.preset(preset, in: target.screen.frame, shape: shape, current: region?.rect)
+        place(FrameRegion(displayID: target.id, rect: rect))
+        save()
+    }
+
+    /// Re-fits the current region to `shape` on its display; nothing if the frame
+    /// was never placed or its display is gone.
+    private func refitToShape() {
+        guard let region, let screen = DisplayIdentity.screen(for: region.displayID) else { return }
+        place(FrameRegion(displayID: region.displayID, rect: FrameGeometry.refit(region.rect, to: shape, in: screen.frame)))
         save()
     }
 
@@ -194,8 +225,8 @@ public final class FrameOverlay {
         let delta = CGVector(dx: location.x - drag.startMouse.x, dy: location.y - drag.startMouse.y)
         let rect: CGRect
         switch drag.zone {
-        case .move: rect = FrameGeometry.move(drag.startRect, by: delta, in: screen.frame)
-        case .resize(let handle): rect = FrameGeometry.resize(drag.startRect, handle: handle, by: delta, in: screen.frame)
+        case .move: rect = FrameGeometry.move(drag.startRect, by: delta, in: screen.frame, shape: shape)
+        case .resize(let handle): rect = FrameGeometry.resize(drag.startRect, handle: handle, by: delta, in: screen.frame, shape: shape)
         }
         if rect != region?.rect { place(FrameRegion(displayID: drag.displayID, rect: rect)) }
     }
