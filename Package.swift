@@ -11,9 +11,13 @@ let package = Package(
         .package(path: "Packages/VirtualDisplay"),
         .package(path: "Packages/RegionMirror"),
         .package(path: "Packages/RegionFrame"),
+        .package(path: "Packages/WindowSnap"),
     ],
     targets: [
-        .target(name: "CropCastCore"),
+        .target(
+            name: "CropCastCore",
+            dependencies: [.product(name: "WindowSnap", package: "WindowSnap")]
+        ),
         .executableTarget(
             name: "CropCast",
             dependencies: [
