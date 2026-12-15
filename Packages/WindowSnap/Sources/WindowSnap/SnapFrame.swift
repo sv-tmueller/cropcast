@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Where a snapped window goes. Rects are in the same top-left-origin
 /// (y-down) space as the zones, which is what the Accessibility API uses.

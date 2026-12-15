@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 extension SplitTree {
     /// Within this many points of ½, ⅓ or ⅔ of a split's extent a line

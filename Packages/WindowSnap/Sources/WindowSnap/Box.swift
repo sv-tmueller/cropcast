@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// A rect as four plain edges. Used instead of `CGRect.minX` and friends so
 /// NaN, infinity and negative sizes behave the same on Linux and macOS: a

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// One zone of a layout on a particular screen.
 public struct Zone: Equatable, Sendable {

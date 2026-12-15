@@ -2,9 +2,10 @@
 
 The pure layout model behind window snapping (design:
 `docs/superpowers/specs/2026-12-15-cropcast-window-snapping-design.md`, work
-package 1). It imports only `Foundation`: no AppKit, no windows, no events. The
-drag watcher, window mover, overlays and editor are separate packages that
-build on these types.
+package 1). It imports only `Foundation` (plus `CoreGraphics` behind
+`#if canImport(CoreGraphics)`, which macOS needs for `CGRect`): no AppKit, no
+windows, no events. The drag watcher, window mover, overlays and editor are
+separate packages that build on these types.
 
 ## What it does
 
