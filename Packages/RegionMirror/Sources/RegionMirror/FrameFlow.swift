@@ -116,8 +116,10 @@ struct FrameFlowTick: Equatable, Sendable {
 
 /// Decides what each watchdog window logs. Follows the `CaptureLifecycle` pattern.
 struct FrameFlowMonitor: Sendable {
-    /// Until the owner has measured whether a static region delivers `idle`
-    /// callbacks, `silent` stays a fault (error level). See the README.
+    /// Owner run 3 on issue #58 (screen locked about 23 s: idle=1377, other=0)
+    /// showed `idle` callbacks keep arriving at the full frame rate with almost
+    /// no screen changes, so a window with no callbacks is a fault and `silent`
+    /// logs at error level. See the README.
     static let silentIsFaultDefault = true
     /// 30 ticks of 2 s. Counting ticks keeps timer leeway from pushing it to 62 s.
     static let heartbeatEveryTicks = 30

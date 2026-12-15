@@ -103,7 +103,7 @@ frames skipped because the renderer was not ready), `flushes` (flushes after
 | State | Window condition | Points at |
 |---|---|---|
 | `callbackStuck` | a frame callback has been running longer than the window | the callback hangs inside renderer `enqueue` or `flush`. The renderer is not read then: the line says `renderer: not read (callback in flight)` |
-| `silent` | no callbacks at all | with no `stream ended by itself` line: ScreenCaptureKit stopped delivering without ending the stream (candidate 1). Caveat: a static region may legitimately deliver nothing, see below |
+| `silent` | no callbacks at all | with no `stream ended by itself` line: ScreenCaptureKit stopped delivering without ending the stream (candidate 1). A static screen still delivers `idle` callbacks (run 3), see below |
 | `rendererBlocked` | complete frames arrived, none were enqueued | the renderer refuses frames (candidate 2). Check `failed` and `requiresFlush` in the snapshot |
 | `healthy` | anything else | with `enqueued` rising throughout: CropCast kept mirroring, so look at Teams (candidate 3) |
 
@@ -111,20 +111,43 @@ frames skipped because the renderer was not ready), `flushes` (flushes after
 `idle` rising, the content looks static to ScreenCaptureKit. A locked screen
 looks exactly like that (`healthy`, flat `enqueued`, rising `idle`, `other` at
 0), and the mirror shows the last frame until unlock. If the screen is not
-locked and the content is moving, that is still candidate 1. With `other`
-rising, ScreenCaptureKit is sending blank or suspended statuses. The
-cumulative counters in the heartbeat show which.
+locked and the content is moving, that is still candidate 1. With `enqueued`
+flat and `other` rising, ScreenCaptureKit is sending only blank or suspended
+statuses; that is candidate 1 too. The cumulative counters in the heartbeat
+show which.
 
 ### `silent` and static content
 
-It is not yet measured whether ScreenCaptureKit keeps delivering `idle`
-callbacks while the captured region is static. Until it is measured, `silent`
-ships as a fault: transitions into it are logged at error level
-(`FrameFlowMonitor.silentIsFaultDefault = true`). If a static region delivers
-no callbacks, a normal session logs `healthy`/`silent` changes, the constant
-flips to `false` (those changes drop to notice level) and `silent` only points
-at candidate 1 if the region was changing at the time of the freeze. The
-result of owner check 3 below decides this.
+Owner demo runs 3 and 4 (issue #58, 2026-11-24) measured this.
+
+- Run 3 (`regionmirror-demo --seconds 90`, screen locked from about t=13 s to
+  t=36 s): `enqueued` fell from about 53 per second to about one every 2 s and
+  ScreenCaptureKit delivered `idle` callbacks instead, 1377 in about 23 s (60
+  per second) with `other` at 0. The state stayed `healthy`, no state change
+  and no stream-ended line was logged, and the stream went back to about 53
+  frames per second on unlock.
+- So with almost no screen changes, ScreenCaptureKit keeps delivering `idle`
+  callbacks at the full frame rate. A window with no callbacks at all is not
+  normal for a static screen, so `silent` ships as a fault: transitions into
+  it are logged at error level (`FrameFlowMonitor.silentIsFaultDefault =
+  true`) and point at candidate 1.
+- Run 4 (`pmset displaysleepnow` after about 19 s): display sleep does not
+  show up as `silent`. The stream ends by itself (`stream ended by itself`,
+  error level, `SCStreamErrorDomain` code -3815, "Failed to find any displays
+  or windows to capture").
+
+Still open:
+
+- Runs 1 and 2 (`--static`, 30 s and 70 s) never produced a static window.
+  About 50 `complete` frames per second kept arriving with the source display
+  untouched (run 2: complete=3532, idle=165 in 70 s). The cause is unknown:
+  something on the captured display may be changing, or the mirror's own
+  drawing may count as a change. It matters for the GPU load question in
+  issue #50, because the capture does full work with nothing moving in the
+  region.
+- Run 3 is a locked screen, so no run shows an unlocked, perfectly static
+  region. If heartbeats from a real sharing session show `silent` state changes
+  on static content, revisit the constant.
 
 ### Notes
 
