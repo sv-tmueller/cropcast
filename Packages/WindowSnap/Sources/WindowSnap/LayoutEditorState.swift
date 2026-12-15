@@ -46,10 +46,20 @@ public struct EditorActions: Equatable, Sendable {
 }
 
 /// The keys the editor reacts to; every other key is `.other` and ignored.
-public enum EditorKey: Sendable {
+public enum EditorKey: Equatable, Sendable {
     case returnKey
     case escape
     case other
+
+    /// The key for a macOS virtual key code: Return (36) and the keypad's
+    /// Enter (76) are Return, 53 is Escape.
+    public init(keyCode: UInt16) {
+        switch keyCode {
+        case 36, 76: self = .returnKey
+        case 53: self = .escape
+        default: self = .other
+        }
+    }
 }
 
 /// How the editor ended.

@@ -2,12 +2,12 @@
 
 Window snapping (design:
 `docs/superpowers/specs/2026-12-15-cropcast-window-snapping-design.md`): the
-pure layout model (work package 1) and the drag watcher and window mover
-(work package 2). The pure files import only `Foundation` (plus `CoreGraphics`
+pure layout model (work package 1), the drag watcher and window mover
+(work package 2) and the on-screen layout editor (work package 3). The pure files import only `Foundation` (plus `CoreGraphics`
 behind `#if canImport(CoreGraphics)`, which macOS needs for `CGRect`). The
-glue files (`AXWindow`, `ZoneOverlay`, `SnapWatcher`) are wrapped entirely in
-`#if canImport(AppKit)`, so the package still builds and tests on Linux. The
-editor is a later package.
+glue files (`AXWindow`, `ZoneOverlay`, `SnapWatcher`, `EditorViews`,
+`LayoutEditor`) are wrapped entirely in `#if canImport(AppKit)`, so the package
+still builds and tests on Linux.
 
 ## What it does
 
@@ -26,6 +26,12 @@ editor is a later package.
   the app will not shrink that far, its accepted size is kept, anchored at the
   inset zone's top-left corner.
 - `SnapTemplate`: Halves, Thirds, 1 + 2 + 1 and Clear.
+- `lines(frame:visibleFrame:)`: one `SplitLine` per split (its path, axis and
+  visible segment, cut to the visible frame and consistent with `zones`), for
+  the editor to draw lines and handles.
+- `LayoutEditorState`: what the editor holds (a tree per screen, the selected
+  zone, the enabled actions, split, merge, move a line, templates, keys and
+  the outcome), pure and unit-tested.
 
 ## Drag snapping
 
@@ -106,6 +112,81 @@ Run `snap-demo` on a Mac with Accessibility granted:
       zones show on the new screen.
 - [ ] Ctrl-C leaves no overlay on screen.
 
+## Editor
+
+`LayoutEditor` (public, `@MainActor`) is the on-screen layout editor:
+
+- `open(layouts:completion:)`: `layouts` maps a screen key to its stored
+  `SplitTree` (the key comes from the `screenKey` closure, by default
+  `display-<CGDirectDisplayID>`; the app passes its display identity). The
+  editor opens on every screen at once, each showing its own layout (a single
+  zone where it has none; not on a display for which `isVirtualDisplay` is
+  true). `completion` is called once: with a map from screen key to optional
+  tree on Done or Return (a screen left as a single zone maps to nil, which
+  means "no layout"), or nil on Cancel or Esc. Returns false when it is already
+  open. `cancel()` closes it as Cancel.
+- Click a zone to select it; its bar offers Split across, Split down (each at
+  1/2; disabled where a half would be under 200 pt) and Merge (disabled for the
+  root). Each line has a handle in its middle; dragging it moves the line with
+  the 1/2, 1/3, 2/3 detent and the 200 pt floor. One toolbar, centred at the
+  top of the screen under the pointer: "Start from..." (Halves, Thirds,
+  1 + 2 + 1, Clear; it replaces the layout of the selected zone's screen, else
+  the toolbar's screen), Cancel and Done. Return saves, Esc discards, every
+  other key is ignored.
+- The editor windows are borderless, cover each screen entirely (menu bar
+  included) above normal windows, and are created in `init` and only hidden,
+  never closed, like the zone overlays. `windowNumbers` lists them for the
+  capture filter (it grows when a screen connects; re-read it after a screen
+  change).
+- CropCast is an accessory app, so Return and Esc only arrive if the editor
+  window is key: `open` calls `NSApp.activate()`, makes the window under the
+  pointer key (the windows can become key even though they are borderless),
+  checks a turn later and asks again if it is not, and the bars' buttons never
+  take keyboard focus. Logs with `os.Logger` (`.notice` only).
+
+Pure and unit-tested: `lines(frame:visibleFrame:)` and `LayoutEditorState`
+(selection, enabled actions, split, merge, line drag, templates, keys, result).
+The windows, drawing, bars and focus are glue and need the checklist below.
+
+### Editor demo
+
+`swift run --package-path Packages/WindowSnap snap-editor-demo [--empty] [--seconds N]`
+opens the editor on every screen (the first screen starts with Halves, the
+others with a single zone; `--empty` starts every screen as a single zone),
+prints the editor window numbers, and when it ends prints the result as JSON:
+screen key to layout, `null` for a screen left as a single zone, or just `null`
+after Cancel or Esc. `--seconds N` cancels after N seconds.
+
+### Editor manual checklist
+
+Run `snap-editor-demo` on a Mac, ideally with two screens:
+
+- [ ] The editor shows on every screen at once; each screen shows its own
+      layout, a single zone where it has none.
+- [ ] Return and Esc work at once, without clicking first (the demo is an
+      accessory app: the editor must have taken keyboard focus). Other keys
+      do nothing and do not beep.
+- [ ] Click a zone: it turns blue and a small bar appears in it. Split across
+      and Split down halve it; Merge joins it with its sibling; Merge is
+      disabled for a single zone, a split is disabled on a zone under 400 pt.
+- [ ] Drag a line's handle: the line follows, clicks to 1/3, 1/2 and 2/3 within
+      8 pt and stops where a zone would get under 200 pt.
+- [ ] A line stops at the line it meets (a T), and handles sit in the middle of
+      each line's visible part.
+- [ ] The toolbar is once, at the top of the screen under the pointer (below
+      the menu bar). "Start from..." > Thirds on the selected zone's screen
+      replaces that screen only; with nothing selected it replaces the
+      toolbar's screen.
+- [ ] Done (or Return) prints every screen's layout as JSON; a screen that is
+      one zone prints `null`. "Start from..." > Clear, then Done, prints `null`
+      for that screen.
+- [ ] Cancel (or Esc) prints `null` for the whole result and discards every
+      screen's edits.
+- [ ] The editor covers the menu bar and the Dock area; the demo then exits and
+      leaves no window on screen.
+- [ ] Second screen: its zones, lines and bars line up with its own frame
+      (including a screen left of or above the primary).
+
 ### App wiring (package 4)
 
 Design checks that need the app and are not covered by the demo; they belong
@@ -117,7 +198,9 @@ to the wiring package:
       demo covers the watcher's side: `modifier` is read at each event).
 - [ ] During a Teams share of the frame region, Shift-drag a window inside the
       region: viewers never see the zones (the overlay panels' `windowNumbers`
-      and application exclusion in the capture filter).
+      and application exclusion in the capture filter). The same for the
+      editor: open it while sharing; viewers never see it (`windowNumbers` of
+      `LayoutEditor`).
 
 ## Conventions
 
@@ -145,4 +228,4 @@ own tests on the macOS runner, which is the only build of the glue files.
 
 The layout model is pure: run the macOS test command above and confirm it
 passes. The drag watcher, overlays and mover are checked with the "Drag
-snapping" checklist above. The editor's checks belong to its own package.
+snapping" checklist above, the editor with the "Editor manual checklist".
