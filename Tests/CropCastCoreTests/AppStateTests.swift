@@ -124,6 +124,34 @@ struct AppStateTests {
         ])
     }
 
+    // MARK: Edit Snap Layout
+
+    @Test func editSnapLayoutIsNotInTheMenuByDefault() {
+        let defaultEntries = AppState().menuEntries()
+        #expect(!defaultEntries.contains(.item(title: "Edit Snap Layout…", action: .editSnapLayout)))
+        #expect(defaultEntries == AppState().menuEntries(isSnapEnabled: false))
+    }
+
+    @Test func editSnapLayoutShowsOnlyWhileSnappingIsOnRightAfterPresets() throws {
+        let entries = AppState().menuEntries(isSnapEnabled: true)
+        let edit = MenuEntry.item(title: "Edit Snap Layout…", action: .editSnapLayout)
+        let index = try #require(entries.firstIndex(of: edit))
+        guard case .submenu("Presets", _, _) = entries[index - 1] else {
+            Issue.record("expected the Presets submenu before Edit Snap Layout…")
+            return
+        }
+        #expect(entries.filter { $0 == edit }.count == 1)
+        // Switching it off again leaves the menu exactly as it was.
+        #expect(entries.filter { $0 != edit } == AppState().menuEntries())
+    }
+
+    @Test func editSnapLayoutChangesNoStateAndStartsNothing() {
+        var state = AppState()
+        #expect(state.apply(.editSnapLayout) == [])
+        #expect(state == AppState())
+        #expect(MenuAction.editSnapLayout.keyEquivalent == "")
+    }
+
     // MARK: Display submenu
 
     private func display(_ id: UInt32, _ name: String, _ width: Double) -> DisplayCandidate {
