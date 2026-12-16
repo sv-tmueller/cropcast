@@ -199,7 +199,7 @@ final class SharingController {
             // Choosing always shows the frame, on the chosen display.
             overlay.show(on: display.id)
             state.isFrameVisible = overlay.isVisible
-        case .quit, .openSettings:
+        case .quit, .openSettings, .editSnapLayout:
             break
         }
     }
@@ -466,9 +466,12 @@ final class SharingController {
             chosenKey: state.chosenDisplayKey)
     }
 
-    /// The menu for the current state, with the connected displays.
+    /// The menu for the current state, with the connected displays. "Edit Snap
+    /// Layout…" is listed only while snapping is on.
     func menuEntries() -> [MenuEntry] {
-        state.menuEntries(displays: connectedDisplays(), excluding: virtualDisplayIDs)
+        state.menuEntries(
+            displays: connectedDisplays(), excluding: virtualDisplayIDs,
+            isSnapEnabled: SnapSetting.loadEnabled(from: deps.defaults))
     }
 }
 

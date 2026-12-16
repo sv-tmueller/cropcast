@@ -1,6 +1,7 @@
 import AppKit
 import CropCastCore
 import SwiftUI
+import WindowSnap
 
 /// State behind the Settings form. Decisions come from `CropCastCore`; this
 /// only reads the system and applies results.
@@ -14,6 +15,13 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var framesPerSecond: Int
     /// Asks the owner of the lock to flip it. The toggle updates when the owner reports back.
     var onSetFrameLock: ((Bool) -> Void)?
+    @Published private(set) var snapEnabled = false
+    @Published private(set) var snapModifier: SnapModifier = .shift
+    @Published private(set) var snapStatus = SnapAccessibilityStatus.make(isEnabled: false, isTrusted: false)
+    /// Names of the physical screens that have no layout yet.
+    @Published private(set) var screensWithoutLayout: [String] = []
+    /// The snapping owner, set by `attach(snap:)`. Absent in the self-test.
+    private var snap: SnapController?
     /// Called after the Dock policy changed, so the window can re-front itself.
     var dockDidChange: (() -> Void)?
 
@@ -37,6 +45,38 @@ final class SettingsModel: ObservableObject {
 
     func refresh() {
         applyStatus(loginItem.status)
+        snap?.recheckAccessibility()
+    }
+
+    /// Follows `snap`: its state is shown here and the controls drive it.
+    func attach(snap: SnapController) {
+        self.snap = snap
+        snap.onChange = { [weak self] in self?.snapDidChange() }
+        snapDidChange()
+    }
+
+    private func snapDidChange() {
+        guard let snap else { return }
+        snapEnabled = snap.isEnabled
+        snapModifier = snap.modifier
+        snapStatus = snap.accessibilityStatus
+        screensWithoutLayout = snap.screensWithoutLayout
+    }
+
+    func setSnapEnabled(_ isOn: Bool) {
+        snap?.setEnabled(isOn)
+    }
+
+    func setSnapModifier(_ modifier: SnapModifier) {
+        snap?.setModifier(modifier)
+    }
+
+    func editSnapLayout() {
+        snap?.openEditor()
+    }
+
+    func openAccessibilitySettings() {
+        AccessibilityAccess.openSystemSettings()
     }
 
     private func applyStatus(_ status: LoginItemStatus) {
@@ -115,10 +155,12 @@ private struct SettingsView: View {
         TabView {
             generalTab
                 .tabItem { Text("General") }
+            snappingTab
+                .tabItem { Text("Snapping") }
             AboutTab()
                 .tabItem { Text("About") }
         }
-        .frame(width: 420, height: 340)
+        .frame(width: 420, height: 380)
     }
 
     private var generalTab: some View {
@@ -160,6 +202,52 @@ private struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var snappingTab: some View {
+        Form {
+            Section {
+                Toggle(
+                    "Snap windows to zones",
+                    isOn: Binding(get: { model.snapEnabled }, set: { model.setSnapEnabled($0) }))
+                Picker(
+                    "Hold while dragging",
+                    selection: Binding(
+                        get: { model.snapModifier }, set: { model.setSnapModifier($0) })
+                ) {
+                    ForEach(SnapModifier.allCases, id: \.self) { modifier in
+                        Text(snapKeyName(of: modifier)).tag(modifier)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Accessibility")
+                    Text(model.snapStatus.text)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if model.snapStatus.showsOpenSettings {
+                        Button("Open Accessibility Settings…") { model.openAccessibilitySettings() }
+                    }
+                }
+            }
+            Section {
+                Button("Edit layout on screen…") { model.editSnapLayout() }
+                    .disabled(!model.snapEnabled)
+                ForEach(Array(model.screensWithoutLayout.enumerated()), id: \.offset) { _, name in
+                    LabeledContent(name, value: "No layout yet")
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// Display name of a snap key in the picker.
+private func snapKeyName(of modifier: SnapModifier) -> String {
+    switch modifier {
+    case .shift: return "Shift"
+    case .control: return "Control"
+    case .option: return "Option"
+    case .command: return "Command"
     }
 }
 
@@ -206,6 +294,11 @@ final class SettingsWindowController {
     /// must be called whenever it changed.
     func onSetFrameLock(_ set: @escaping (Bool) -> Void) {
         model.onSetFrameLock = set
+    }
+
+    /// Shows and drives the snapping setting of `snap` in the Snapping tab.
+    func attach(snap: SnapController) {
+        model.attach(snap: snap)
     }
 
     /// The lock changed elsewhere (the menu) or here; updates the toggle.

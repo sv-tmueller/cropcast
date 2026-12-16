@@ -28,8 +28,8 @@ unavailable there. CropCast shows a Dock icon by default (see "Settings"
 below). The menu bar icon (a dashed rectangle; while
 sharing is live, the dashed rectangle with a record badge in red) offers Start/Stop Sharing,
 Show/Hide Frame, a checkable Lock Frame item, a Display submenu (the connected
-displays, one checked), a Presets submenu (Left, Center, Right), Settings… and
-Quit. The global hotkey Control-Option-Command-F triggers the same action as
+displays, one checked), a Presets submenu (Left, Center, Right), Edit Snap
+Layout… (only while window snapping is on), Settings… and Quit. The global hotkey Control-Option-Command-F triggers the same action as
 Show/Hide Frame. For how to share a region in Teams, see "Using CropCast with
 Teams" below.
 
@@ -69,8 +69,35 @@ window to the front.
   Sharing; a session that is already running keeps its rate. The choice is
   saved (`CropCast.captureFramesPerSecond`) and survives a relaunch.
 
+The Snapping tab (General | Snapping | About) holds window snapping, which is
+off by default (design:
+`docs/superpowers/specs/2026-12-15-cropcast-window-snapping-design.md`):
+
+- **Snap windows to zones** (`CropCast.snapEnabled`): while you drag a window
+  of another app and hold the snap key, the zones of the screen under the
+  pointer appear; dropping the window fills the zone under the pointer.
+  Turning the switch on asks for the Accessibility permission (the system
+  prompt) the first time; CropCast never asks at launch or while the switch is
+  off. While the permission is missing the switch stays on, nothing snaps and
+  the status row says what to do. A grant is noticed without a relaunch, when
+  Settings becomes key and every few seconds meanwhile.
+- **Hold while dragging** (`CropCast.snapModifier`): Shift (default), Control,
+  Option or Command. A change applies at the next drag.
+- **Accessibility**: "Allowed", or "Not allowed" with the button "Open
+  Accessibility Settings…".
+- **Edit layout on screen…** (also "Edit Snap Layout…" in the menu bar menu,
+  only while snapping is on): opens the layout editor on every physical
+  screen. Done saves every screen (`CropCast.snapLayouts`, keyed by display),
+  Cancel or Esc changes nothing. A screen without a layout shows "No layout
+  yet" here, no zones, and the virtual display never gets zones or an editor.
+
 The Settings window is one of CropCast's own windows, so it is excluded from
-capture like CropCast's other windows.
+capture like CropCast's other windows. The snap zone panels and the layout
+editor are too: they are windows of CropCast, which the capture filter
+excludes by application. Known limit: on the fallback capture path (CropCast
+is not listed as an app, so its windows are excluded one by one when a share
+starts) an editor opened after a share started is not excluded, and neither
+are snap windows created when snapping is turned on during a share.
 
 ## Stable code signing
 
@@ -403,3 +430,51 @@ login registers the running bundle's path.
       consider changing the default back to 60.
 - [ ] Quit CropCast from the app menu while sharing tears the session down:
       `system_profiler SPDisplaysDataType | grep -c CropCast` prints 0.
+
+## Manual verification (window snapping)
+
+Run from the `/Applications` copy after `make install`, with a Mac that has an
+ultrawide and, ideally, a second screen. Reset with `defaults delete
+com.github.sv-tmueller.cropcast CropCast.snapEnabled` (and `CropCast.snapModifier`,
+`CropCast.snapLayouts`).
+
+- [ ] Settings shows General | Snapping | About. Snapping has "Snap windows to
+      zones" (off), "Hold while dragging" (Shift), the Accessibility status and
+      "Edit layout on screen…" (disabled while the switch is off). The menu bar
+      menu has no "Edit Snap Layout…".
+- [ ] Fresh install: no Accessibility prompt at launch or until "Snap windows
+      to zones" is turned on (the package never asks; the demo does, on
+      purpose). With it off, Shift-drag of a window shows nothing.
+- [ ] Turn the switch on without the permission: the system prompt appears,
+      the switch stays on, the status says "Not allowed" with "Open
+      Accessibility Settings…". Grant CropCast there: within a few seconds
+      (or when Settings becomes key) the status says "Allowed" and snapping
+      works, with no relaunch.
+- [ ] Shift-drag a Safari window on the ultrawide: zones show on that screen
+      only, the hovered zone is blue, release fills it with a small gap. A
+      drag without Shift behaves as before.
+- [ ] Changing the key in Settings to Option works without a relaunch (the
+      watcher reads `modifier` at each event); Shift no longer shows zones.
+- [ ] With the switch on, the menu bar menu has "Edit Snap Layout…" (after
+      Presets); turning the switch off removes it and the zones.
+- [ ] "Edit Snap Layout…" and "Edit layout on screen…" open the editor on every
+      physical screen at once (never on the CropCast virtual display while a
+      share runs). Split, merge, drag a line to a third, Done: the next drag
+      uses the new layout and a relaunch keeps it.
+- [ ] Esc or Cancel changes nothing, on every screen. "Start from…" > Clear
+      then Done removes that screen's layout; Settings lists the screen as "No
+      layout yet" and dragging over it shows no zones.
+- [ ] Cmd-, and Cmd-Q do nothing while the editor is open (the app's main menu
+      must not open Settings or quit underneath it).
+- [ ] During a Teams share of the frame region, Shift-drag a window inside the
+      region: viewers never see the zones. Open the editor while sharing:
+      viewers never see it either (application exclusion in the capture
+      filter; on the fallback capture path an editor opened after the share
+      started is not excluded, see "Settings").
+- [ ] While sharing, the virtual display never shows zones and a window on it
+      is not snapped.
+- [ ] Unplug or plug a screen while the editor is open: the editor closes as
+      Cancel. After plugging a screen in, Shift-drag over it uses its stored
+      layout (none if it has none).
+- [ ] The log shows the controller's lines:
+      `/usr/bin/log show --last 10m --style compact --predicate 'subsystem == "com.github.sv-tmueller.cropcast" AND category == "snap"'`.

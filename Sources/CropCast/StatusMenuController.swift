@@ -10,6 +10,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     /// Set by the app delegate once the Settings window exists.
     var onOpenSettings: (() -> Void)?
+    /// Set by the app delegate once the snap controller exists.
+    var onEditSnapLayout: (() -> Void)?
 
     init(sharing: SharingController) {
         self.sharing = sharing
@@ -56,6 +58,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         }
         if action == .openSettings {
             onOpenSettings?()
+            return
+        }
+        if action == .editSnapLayout {
+            onEditSnapLayout?()
             return
         }
         sharing.apply(action)
