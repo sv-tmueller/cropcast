@@ -90,7 +90,8 @@ they defeat the point of one click.
 
 **Accepted consequence of 1:** if the certificate is lost or has to be
 replaced, the installed apps refuse the next update. Each person then
-downloads the new version by hand once and grants Screen Recording once.
+downloads the new version by hand once and grants Screen Recording (and
+Accessibility, if they use window snapping) once.
 A backup of the certificate in the owner's password manager prevents the
 loss case.
 
@@ -171,7 +172,7 @@ Menu bar menu, only while a newer release is known:
     Settings…
     Quit CropCast
 
-Settings window, new section:
+Settings window, new section in the About tab:
 
     Updates
       Version 0.1.0                                  [Check Now]
@@ -262,18 +263,26 @@ process changes an app bundle.
    bundle with build B and relaunches.
 2. Pass: it works with no prompt, or with one "CropCast would like to
    manage apps" prompt that does not come back on the next replacement.
+   A grant lost by the replacement counts under A, not C.
 
 **What follows from the results**
 
-- A or B fails only because the certificate is not trusted: the first
+If A or B fails, it is repeated on the test Mac with the certificate
+trusted, to show whether missing trust is the cause. More than one of these
+can apply.
+
+- A fails for Screen Recording, or B fails, and the repeat with the
+  certificate trusted passes: the first
   launch of a downloaded app offers to trust the CropCast certificate on
   that Mac (one password prompt), and explains why. The owner has accepted
   a certificate or permission step at first install. This adds a
   first-launch flow to work package 3 and a step to the README. The
   updater's check stays the full one.
-- A fails for Accessibility only: bring it back to the owner before work
-  package 2. Snapping is optional, so this is a decision, not a redesign by
-  default.
+- A fails for Screen Recording even with trust: stop and bring it back to
+  the owner.
+- A fails for Accessibility while Screen Recording passes, with or without
+  trust: bring it back to the owner before work package 2. Snapping is
+  optional, so this is a decision, not a redesign by default.
 - B cannot be made to work even with trust: stop and redesign. A check
   that only compares certificate hashes does not prove the bundle is
   untampered and is not an acceptable substitute.
