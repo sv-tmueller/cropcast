@@ -268,8 +268,9 @@ process changes an app bundle.
 **What follows from the results**
 
 If A or B fails, it is repeated on the test Mac with the certificate
-trusted, to show whether missing trust is the cause. More than one of these
-can apply.
+trusted, to show whether missing trust is the cause. The repeat covers the
+step that failed: a grant lost in test C is repeated with test C. More than
+one of these can apply.
 
 - A fails for Screen Recording, or B fails, and the repeat with the
   certificate trusted passes: the first

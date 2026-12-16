@@ -102,7 +102,7 @@ The owner does this by hand and writes down what happens at every "Record" line.
 
 - [ ] **Step 2: Test A, the grants survive an update.**
   1. Open CropCast with `open "$APP"`, here and in every later step, never through Spotlight or the Dock: on a second account the owner's copy has the same name. If macOS blocks it, allow it in System Settings > Privacy & Security. Record what macOS shows and what it took to open it. Run `pgrep -fl "$APP/Contents/MacOS/CropCast"`. Expected: one line.
-  2. Start Sharing, grant Screen Recording, reopen when macOS asks, Start Sharing again. Expected: the share runs (red frame, menu reads "Stop Sharing"). Stop Sharing.
+  2. Start Sharing, grant Screen Recording, reopen when macOS asks, run the `pgrep` check again (macOS may have reopened the other copy; if so, quit it and run `open "$APP"`), Start Sharing again. Expected: the share runs (red frame, menu reads "Stop Sharing"). Stop Sharing.
   3. In Settings > Snapping, turn on "Snap windows to zones" and grant Accessibility. Expected: the Accessibility row reads "Allowed". Click "Edit layout on screen…", choose Start from… > Halves, then Done (without a layout there are no zones). Drag a window of another app with the snap key held (Shift by default) and drop it on a zone. Expected: it snaps. Quit.
   4. Unzip `CropCast-B.zip` in Downloads and drag the app into the same folder, choosing Replace.
   5. Run `defaults read "$APP/Contents/Info" CFBundleShortVersionString`. Expected: `0.1.1`.
@@ -120,12 +120,12 @@ The owner does this by hand and writes down what happens at every "Record" line.
   1. Clear the download flag from the two zips: `xattr -d com.apple.quarantine ~/cropcast-preflight/CropCast-A.zip ~/cropcast-preflight/CropCast-B.zip`. A real update is downloaded by the app itself and does not carry it. Make sure CropCast is not running, then run `open "$APP" --args --preflight-replace-with "$HOME/cropcast-preflight/CropCast-A.zip"`. Record every prompt macOS shows, with its title, and what was clicked.
   2. Expected: CropCast relaunches and the version reads `0.1.0` (same `defaults read` command as in test A). Record whether macOS asked to allow the app again after the relaunch.
   3. Quit CropCast (a running app ignores the launch argument), then repeat the `open` command with `CropCast-B.zip`. Record whether any prompt from step 1 came back. Expected version: `0.1.1`.
-  4. Start Sharing, then snap a window. Record whether a permission alert or an Accessibility prompt appeared, and whether snapping worked. A lost grant is reported under A, not C.
+  4. Start Sharing, then snap a window. Record whether a permission alert or an Accessibility prompt appeared, and whether snapping worked. A lost grant is reported under A, not C, with a note that it was lost in this step.
   5. **Pass:** both replacements worked, with no prompt or with one "manage apps" prompt that did not come back.
 
 - [ ] **Step 5: Only if A or B failed, repeat it with the certificate trusted.** This shows whether missing trust is the cause.
   1. In the test account, never in the owner's: `cd ~/cropcast-preflight; codesign -d --extract-certificates A/CropCast.app; security add-trusted-cert -r trustRoot -p codeSign -k ~/Library/Keychains/login.keychain-db codesign0`. Confirm with the password.
-  2. If B failed, repeat Step 3. If A failed, quit CropCast, run both `tccutil reset` commands from Step 1 in the test account, put build A back in place from a fresh unzip of the download, and repeat Step 2.
+  2. If B failed, repeat Step 3 ("No such xattr" is harmless this time). If A failed, quit CropCast, run both `tccutil reset` commands from Step 1 in the test account, put build A back in place from a fresh unzip of the download, and repeat Step 2. Where Step 2 says to turn on "Snap windows to zones", turn it off and on again: CropCast asks for Accessibility only at that moment. If a grant was lost in Step 4, repeat Step 4 as well, even if Step 2 passed the first time: only a repeat of the step that failed shows the cause.
   3. Record the results separately from the first run.
 
 - [ ] **Step 6: Report.** Post the recorded results and the contents of `~/Library/Logs/cropcast-preflight.log` as a comment on the issue.
