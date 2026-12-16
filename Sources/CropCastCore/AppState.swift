@@ -14,13 +14,17 @@ public enum MenuAction: Sendable, Equatable {
     case selectDisplay(key: String)
     case quit
     case openSettings
+    /// Open the on-screen snap layout editor. The menu offers it only while
+    /// snapping is on; the glue opens the editor.
+    case editSnapLayout
 
     /// Menu key equivalent (Command is implied).
     public var keyEquivalent: String {
         switch self {
         case .quit: return "q"
         case .openSettings: return ","
-        case .toggleSharing, .toggleFrame, .toggleFrameLock, .selectPreset, .selectDisplay: return ""
+        case .toggleSharing, .toggleFrame, .toggleFrameLock, .selectPreset, .selectDisplay, .editSnapLayout:
+            return ""
         }
     }
 }
@@ -86,7 +90,8 @@ public struct AppState: Sendable, Equatable {
     /// Applies a user command and returns what the glue has to do about the
     /// sharing session. `.quit` does not change state: the glue terminates the
     /// app, and `applicationShouldTerminate` reports it as `.quitRequested`.
-    /// `.openSettings` does not either: the glue opens the window.
+    /// `.openSettings` and `.editSnapLayout` do not either: the glue opens the
+    /// window or the editor.
     @discardableResult
     public mutating func apply(_ action: MenuAction) -> [SessionEffect] {
         switch action {
@@ -100,7 +105,7 @@ public struct AppState: Sendable, Equatable {
             lastPreset = preset
         case .selectDisplay(let key):
             if canChooseDisplay { chosenDisplayKey = key }
-        case .quit, .openSettings:
+        case .quit, .openSettings, .editSnapLayout:
             break
         }
         return []
@@ -114,13 +119,17 @@ public struct AppState: Sendable, Equatable {
 
     /// The menu for the current state, in display order. `displays` are the
     /// connected displays in `NSScreen.screens` order; `excluding` (the virtual
-    /// displays) is left out of the Display submenu.
+    /// displays) is left out of the Display submenu. "Edit Snap Layout…" is
+    /// listed only while `isSnapEnabled`.
     public func menuEntries(
-        displays: [DisplayCandidate] = [], excluding: Set<UInt32> = []
+        displays: [DisplayCandidate] = [], excluding: Set<UInt32> = [],
+        isSnapEnabled: Bool = false
     ) -> [MenuEntry] {
         let shown = displays.filter { !excluding.contains($0.id) }
         let checked = SourceDisplayChoice.pick(
             from: shown, excluding: [], chosenKey: chosenDisplayKey)
+        let snapEntries: [MenuEntry] =
+            isSnapEnabled ? [.item(title: "Edit Snap Layout…", action: .editSnapLayout)] : []
         return [
             .item(title: sharingTitle, action: .toggleSharing),
             .item(title: isFrameVisible ? "Hide Frame" : "Show Frame", action: .toggleFrame),
@@ -139,6 +148,7 @@ public struct AppState: Sendable, Equatable {
                 .item(title: "Center", action: .selectPreset(.center)),
                 .item(title: "Right", action: .selectPreset(.right)),
             ]),
+        ] + snapEntries + [
             .separator,
             .item(title: "Settings…", action: .openSettings),
             .item(title: "Quit CropCast", action: .quit),

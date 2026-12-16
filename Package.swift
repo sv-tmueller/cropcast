@@ -25,11 +25,12 @@ let package = Package(
                 .product(name: "VirtualDisplay", package: "VirtualDisplay"),
                 .product(name: "RegionMirror", package: "RegionMirror"),
                 .product(name: "RegionFrame", package: "RegionFrame"),
+                .product(name: "WindowSnap", package: "WindowSnap"),
             ]
         ),
         .testTarget(
             name: "CropCastCoreTests",
-            dependencies: ["CropCastCore"]
+            dependencies: ["CropCastCore", .product(name: "WindowSnap", package: "WindowSnap")]
         ),
         .testTarget(
             name: "CropCastAppTests",

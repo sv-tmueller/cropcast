@@ -5,6 +5,7 @@ import CropCastCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var menuController: StatusMenuController?
     private var settings: SettingsWindowController?
+    private var snap: SnapController?
     private let dockIcon = DockIcon()
     private var hotKey: GlobalHotKey?
     #if DEBUG
@@ -26,6 +27,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.settings = settings
         settings.onSetFrameLock { [weak sharing] in sharing?.setFrameLocked($0) }
         sharing.onLockChange = { [weak settings] in settings?.frameLockDidChange($0) }
+        // Snapping is off by default: this creates no window, monitor or prompt
+        // until the setting is on and Accessibility is allowed.
+        let snap = SnapController(isVirtualDisplay: { [weak sharing] in
+            sharing?.virtualDisplayIDs.contains($0) ?? false
+        })
+        self.snap = snap
+        settings.attach(snap: snap)
+        controller.onEditSnapLayout = { [weak snap] in snap?.openEditor() }
+        snap.start()
         controller.onOpenSettings = { [weak settings] in settings?.show() }
         dockIcon.onOpenSettings = { [weak settings] in settings?.show() }
         dockIcon.installMainMenu()
