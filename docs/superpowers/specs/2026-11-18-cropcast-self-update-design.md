@@ -16,8 +16,8 @@ which needs Command Line Tools and a terminal. The owner wants:
   GitHub release page, opens it and grants Screen Recording once.
 - **Updates from inside the app.** CropCast asks GitHub whether a newer
   release exists. If so it says so, and on one click it downloads the new
-  version, replaces itself and restarts. The Screen Recording permission
-  stays.
+  version, replaces itself and restarts. The permissions stay: Screen
+  Recording and, for people who use window snapping, Accessibility.
 - **No per-release chore for the owner.** Publishing a version must not
   need a command on the owner's Mac.
 - A downloaded install and one built from a clone behave the same.
@@ -44,7 +44,8 @@ which needs Command Line Tools and a terminal. The owner wants:
 
 These would make the feature a failure even if it works:
 
-- An update that makes macOS ask for Screen Recording again.
+- An update that makes macOS ask for Screen Recording or Accessibility
+  again.
 - Installing anything that is not signed with CropCast's certificate.
 - Interrupting a running share to install.
 - A failed update that leaves no working app in place.
@@ -53,7 +54,9 @@ These would make the feature a failure even if it works:
 ## Constraints
 
 - macOS ties the Screen Recording grant to the code signature. Every
-  release must therefore be signed with the same certificate.
+  release must therefore be signed with the same certificate. The
+  Accessibility grant, which window snapping needs (off by default), is
+  expected to behave the same; test A checks it.
 - There is no Apple developer account, so the certificate is self-signed.
 - Swift 6, Command Line Tools only, SwiftPM only, Swift Testing through
   `scripts/swift-test.sh`. Modules under `Packages/` never import each
@@ -229,13 +232,15 @@ second user account that never ran `make signing-cert`. The app must
 arrive there the way a user gets it: zipped, downloaded with a browser,
 moved to Applications.
 
-**A. The grant survives an update.**
+**A. The grants survive an update.**
 
 1. Install build A (signed with the certificate), open it, allow it, grant
-   Screen Recording, start a share.
+   Screen Recording, start a share. Turn on window snapping, grant
+   Accessibility, snap a window.
 2. Replace it by hand with build B (a different build, same certificate).
-   Start a share.
-3. Pass: no permission alert, the share works.
+   Start a share, snap a window.
+3. Pass: no permission prompt or alert, the share and snapping both work.
+   The two grants are recorded separately.
 
 **B. The signature check works without trust.**
 
@@ -266,6 +271,9 @@ process changes an app bundle.
   a certificate or permission step at first install. This adds a
   first-launch flow to work package 3 and a step to the README. The
   updater's check stays the full one.
+- A fails for Accessibility only: bring it back to the owner before work
+  package 2. Snapping is optional, so this is a decision, not a redesign by
+  default.
 - B cannot be made to work even with trust: stop and redesign. A check
   that only compares certificate hashes does not prove the bundle is
   untampered and is not an acceptable substitute.
@@ -316,7 +324,8 @@ Package 2 is likely larger than size:M. If so, split it into "check"
 - [ ] With 0.2.0 installed, publish `v0.2.1`: within a day, or after
       Check Now, the menu shows "Update to 0.2.1…".
 - [ ] Click it: the app restarts as 0.2.1, a share starts with no
-      permission alert, Launch at login and the other settings are kept.
+      permission alert, window snapping still works if it was on, Launch at
+      login and the other settings are kept.
 - [ ] During a share the update cannot be started.
 - [ ] A release asset that is not signed with the certificate is refused
       and the installed app keeps working.

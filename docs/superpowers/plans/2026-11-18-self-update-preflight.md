@@ -17,7 +17,7 @@
 - No third-party dependencies. No Xcode.
 - Never change the owner's login keychain, trust settings or `/Applications/CropCast.app` on the owner's Mac. Local sanity checks use `CROPCAST_INSTALL_DIR` pointing at a temporary folder.
 - Test builds are published only as assets of a **draft** GitHub release named `preflight`. Never a public release or pre-release.
-- Agents have no Screen Recording grant and no second Mac. Task 2 is the owner's.
+- Agents have no Screen Recording or Accessibility grant and no second Mac. Task 2 is the owner's.
 - The second Mac must never have run `make signing-cert` and must not have `CropCast Self-Signed` in any keychain.
 
 ## Review Focus
@@ -25,7 +25,7 @@
 Conditions that would make a "pass" meaningless. Each is pinned in the task named.
 
 1. **The app did not arrive as a download.** Without the quarantine flag macOS skips the checks a real user hits. Task 2 checks the flag before anything else.
-2. **A second user account on the owner's own Mac instead of a second Mac.** As far as known, Screen Recording grants are stored per Mac, not per user, so the owner's existing grant would already cover the test account. Task 2 resets the grant first in that case. The test app then lives in the test account's `~/Applications`, and macOS may treat that folder differently from `/Applications` for test C, so Task 3 marks such a result as provisional.
+2. **A second user account on the owner's own Mac instead of a second Mac.** As far as known, Screen Recording and Accessibility grants are stored per Mac, not per user, so the owner's existing grants would already cover the test account. Task 2 resets both first in that case. The test app then lives in the test account's `~/Applications`, and macOS may treat that folder differently from `/Applications` for test C, so Task 3 marks such a result as provisional.
 3. **Build B is not really different from build A.** Then "the grant survived an update" proves nothing. Task 1 gives B another version and Task 2 reads it back.
 4. **The self-replacement was done by Terminal or Finder, not by CropCast.** macOS attributes the change to the process that makes it. Task 1 puts the replacement inside the app; Task 2 only starts it.
 5. **The replaced bundle picked up the quarantine flag from the downloaded zip.** A real update is downloaded by the app itself and would not carry it. Task 1 logs the flag on the new bundle so the result can be read with that in mind.
@@ -94,18 +94,20 @@ The owner does this by hand and writes down what happens at every "Record" line.
   - Set where the test app lives, and use `$APP` in every command below:
     - on a second Mac: `APP=/Applications/CropCast.app`
     - on a second user account of the owner's Mac: `mkdir -p ~/Applications; APP="$HOME/Applications/CropCast.app"`. The owner's real install in `/Applications` must stay untouched.
-  - Only on a second user account: quit CropCast in the owner's account first, then run `tccutil reset ScreenCapture com.github.sv-tmueller.cropcast`. The owner's own account will need the grant again afterwards.
+  - Only on a second user account: quit CropCast in the owner's account first, then run `tccutil reset ScreenCapture com.github.sv-tmueller.cropcast` and `tccutil reset Accessibility com.github.sv-tmueller.cropcast`. The owner's own account will need both grants again afterwards (Accessibility only if snapping is used there).
   - Unzip `CropCast-A.zip` by double-clicking and move the app to the folder `$APP` is in.
   - Run `xattr -p com.apple.quarantine "$APP"`. Expected: a value is printed. If it says "No such xattr", stop: the app did not arrive as a download.
   - Run `security find-identity -p codesigning`. Expected: `CropCast Self-Signed` is not listed.
 
-- [ ] **Step 2: Test A, the grant survives an update.**
+- [ ] **Step 2: Test A, the grants survive an update.**
   1. Open CropCast. Record what macOS shows and what it took to open it.
-  2. Start Sharing, grant Screen Recording, reopen when macOS asks, Start Sharing again. Expected: the share runs (red frame, menu reads "Stop Sharing"). Stop Sharing, quit.
-  3. Unzip `CropCast-B.zip` and drag the app into the same folder, choosing Replace.
-  4. Run `defaults read "$APP/Contents/Info" CFBundleShortVersionString`. Expected: `0.1.1`.
-  5. Open CropCast. Record whether macOS asked to allow it again.
-  6. Start Sharing. **Pass:** no permission alert and the share runs. Record the result. Stop Sharing, quit.
+  2. Start Sharing, grant Screen Recording, reopen when macOS asks, Start Sharing again. Expected: the share runs (red frame, menu reads "Stop Sharing"). Stop Sharing.
+  3. In Settings > Snapping, turn on "Snap windows to zones" and grant Accessibility. Expected: the Accessibility row reads "Allowed". Drag a window with the snap key held (Shift by default) and drop it on a zone. Expected: it snaps. Quit.
+  4. Unzip `CropCast-B.zip` and drag the app into the same folder, choosing Replace.
+  5. Run `defaults read "$APP/Contents/Info" CFBundleShortVersionString`. Expected: `0.1.1`.
+  6. Open CropCast. Record whether macOS asked to allow it again, and whether an Accessibility prompt appeared.
+  7. Start Sharing. **Pass (Screen Recording):** no permission alert and the share runs. Record the result. Stop Sharing.
+  8. Without changing any setting, snap a window again. **Pass (Accessibility):** no prompt and the window snaps. Record the result and what the Accessibility row in Settings > Snapping says. A row that reads "Allowed" while nothing snaps is a fail. Quit.
 
 - [ ] **Step 3: Test B, the signature check works without trust.**
   1. Run `codesign --verify --strict --verbose=2 "$APP"` and `codesign -d -r- "$APP"`. Record both outputs in full.
@@ -117,7 +119,7 @@ The owner does this by hand and writes down what happens at every "Record" line.
   1. Run `open -a "$APP" --args --preflight-replace-with "$HOME/Downloads/CropCast-A.zip"`. Record every prompt macOS shows, with its title, and what was clicked.
   2. Expected: CropCast relaunches and the version reads `0.1.0`. Record whether macOS asked to allow the app again after the relaunch.
   3. Repeat with `CropCast-B.zip`. Record whether any prompt from step 1 came back. Expected version: `0.1.1`.
-  4. Start Sharing. Record whether a permission alert appeared.
+  4. Start Sharing, then snap a window. Record whether a permission alert or an Accessibility prompt appeared, and whether snapping worked. A lost Accessibility grant is reported under A, not C.
   5. **Pass:** both replacements worked, with no prompt or with one "manage apps" prompt that did not come back, and the share ran with no permission alert.
 
 - [ ] **Step 5: Report.** Post the recorded results and the contents of `~/Desktop/cropcast-preflight.log` as a comment on the issue.
@@ -127,7 +129,7 @@ The owner does this by hand and writes down what happens at every "Record" line.
 **Files:**
 - Modify: `docs/superpowers/specs/2026-11-18-cropcast-self-update-design.md`
 
-- [ ] **Step 1: Add a "Results" subsection** under "Unverified assumptions: test first": the date, the macOS version of the second Mac, whether it was a second Mac or a second account, and pass or fail for A, B and C with the recorded outputs that support each. If it was a second account, mark the results as provisional and say that they must be repeated on a real second Mac before CropCast is rolled out to anyone else.
+- [ ] **Step 1: Add a "Results" subsection** under "Unverified assumptions: test first": the date, the macOS version of the second Mac, whether it was a second Mac or a second account, and pass or fail for A (Screen Recording and Accessibility separately), B and C with the recorded outputs that support each. If it was a second account, mark the results as provisional and say that they must be repeated on a real second Mac before CropCast is rolled out to anyone else.
 
 - [ ] **Step 2: State which branch of "What follows from the results" applies**, in the spec and as a comment on the issue. If a result fits none of the branches, say so and stop: that is a question for the owner, not a call for the agent.
 
