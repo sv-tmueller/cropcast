@@ -1,0 +1,2 @@
+- [#90](https://github.com/sv-tmueller/cropcast/issues/90) Test screen shapes and snap overlays in a real Teams call on a Mac
+- [#52](https://github.com/sv-tmueller/cropcast/issues/52) Verify recording permission signature checks and app replacement before enabling updates
