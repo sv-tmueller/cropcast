@@ -369,6 +369,7 @@ final class EditorCanvasView: NSView {
                 path.setLineDash(dashes, count: dashes.count, phase: 0)
             }
             path.stroke()
+            drawSizeText(of: zone, centredIn: shown)
         }
 
         let lines = state.lines(for: screenKey)
@@ -393,6 +394,22 @@ final class EditorCanvasView: NSView {
             pill.fill()
             NSGraphicsContext.restoreGraphicsState()
         }
+    }
+
+    /// The zone's share of the usable area and, below it, the size of a
+    /// window snapped to it (see `ZoneSizeText`).
+    private func drawSizeText(of zone: Zone, centredIn shown: CGRect) {
+        guard let screen, let text = ZoneSizeText.lines(zone: zone.rect, visibleFrame: screen.visibleFrame) else { return }
+        let share = NSAttributedString(string: text.share, attributes: [
+            .font: NSFont.systemFont(ofSize: 20, weight: .semibold), .foregroundColor: NSColor.white,
+        ])
+        let size = NSAttributedString(string: text.size, attributes: [
+            .font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.white,
+        ])
+        let shareSize = share.size(), sizeSize = size.size()
+        let top = shown.midY - (shareSize.height + sizeSize.height) / 2
+        share.draw(at: CGPoint(x: shown.midX - shareSize.width / 2, y: top))
+        size.draw(at: CGPoint(x: shown.midX - sizeSize.width / 2, y: top + shareSize.height))
     }
 
     // MARK: - Mouse and keys

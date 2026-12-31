@@ -171,6 +171,8 @@ Run `snap-demo` on a Mac with Accessibility granted:
 - The result only has the screens shown when the editor opened; a missing key
   means "unchanged".
 - Two displays with the same key: only the first is shown.
+- The button bar of the selected zone can cover the zone's text when the zone
+  is small.
 
 ### Look (mockup EditorOnScreen)
 
@@ -210,13 +212,19 @@ Not in the mockup; the code chose them:
 - Cancel is white with a grey border; Done's text is bold.
 - The hint reads "Click a zone to select it. Drag a line's handle to move it.
   Esc cancels." in 13 pt.
+- Each zone shows two centred lines of white text in the system font. Line 1
+  (20 pt, semibold) is the zone's share of the usable area of the screen
+  (`visibleFrame`), width × height in percent with at most one decimal place:
+  `33.3 % × 100 %`. Line 2 (14 pt) is the size in points that a snapped window
+  gets in the zone: `845 × 1407`. The numbers change while a line is dragged
+  (`ZoneSizeText`, unit-tested).
 - When the zone bar's mockup position would sit under the toolbar (a top zone
   whose left edge is near the centre, such as the right half of Halves or the
   middle of Thirds, on the toolbar's screen), the bar goes just below the
   toolbar, 8 pt under it, with the same x (`ZoneBarPlacement`, unit-tested).
 
-Pure and unit-tested: `lines(frame:visibleFrame:)`, `ZoneBarPlacement` and
-`LayoutEditorState` (selection, enabled actions, split, merge, line drag,
+Pure and unit-tested: `lines(frame:visibleFrame:)`, `ZoneBarPlacement`,
+`ZoneSizeText` and `LayoutEditorState` (selection, enabled actions, split, merge, line drag,
 templates, keys, result).
 The windows, drawing, bars and focus are glue and need the checklist below.
 
@@ -250,6 +258,15 @@ Run `snap-editor-demo` on a Mac, ideally with two screens:
       at its top-left as before.
 - [ ] Drag a line's handle: the line follows, clicks to 1/3, 1/2 and 2/3 within
       8 pt and stops where a zone would get under 200 pt.
+- [ ] Each zone on each screen shows its share of the usable area in percent
+      and, below it, the window size in points, in its centre. A screen with
+      one zone shows them also.
+- [ ] Drag a line's handle: the numbers of the zones beside the line change
+      during the drag.
+- [ ] On a screen without a Dock at its side, split the zone down, then split
+      the right half down. Drag the long line (from the first split) until it
+      clicks onto its 1/3 position: the three zones show `33.3 %` as their
+      width.
 - [ ] A line stops at the line it meets (a T), and handles sit in the middle of
       each line's visible part.
 - [ ] The toolbar is once, at the top of the screen under the pointer (below
