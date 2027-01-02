@@ -76,24 +76,6 @@ final class ClosureButton: NSButton {
     @objc private func pressed() { onPress?() }
 }
 
-/// The "Start from…" pull-down. Accepts the click that makes its window key.
-final class TemplatePopUpButton: NSPopUpButton {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-
-/// The target of a menu item: runs a closure. Menu items do not retain their
-/// target, so the owner keeps these.
-final class ClosureTarget: NSObject {
-    private let run: () -> Void
-
-    init(_ run: @escaping () -> Void) {
-        self.run = run
-        super.init()
-    }
-
-    @objc func fire() { run() }
-}
-
 /// A rounded panel with a shadow holding a row or column of controls. Clicks
 /// on its background are swallowed, so they never select the zone below it.
 class EditorBarView: NSView {
@@ -165,46 +147,26 @@ final class ZoneActionBar: EditorBarView {
     }
 }
 
-/// The one toolbar: "Editing: <screen>", "Start from…", Cancel, Done.
+/// The one toolbar: "Editing: <screen>", Cancel, Done.
 final class EditorToolbarView: EditorBarView {
     let titleLabel: NSTextField
-    let templateButton: TemplatePopUpButton
     let cancelButton: ClosureButton
     let doneButton: ClosureButton
-    var onTemplate: ((SnapTemplate) -> Void)?
-    private var targets: [ClosureTarget] = []
 
     init() {
         let title = NSTextField(labelWithString: "Editing")
         title.font = NSFont.boldSystemFont(ofSize: 13)
         title.textColor = EditorPalette.toolbarText
-        let templates = TemplatePopUpButton(frame: .zero, pullsDown: true)
-        templates.controlSize = .small
-        templates.font = NSFont.systemFont(ofSize: 12)
         let cancel = ClosureButton(title: "Cancel", style: .cancel)
         let done = ClosureButton(title: "Done", style: .done)
         titleLabel = title
-        templateButton = templates
         cancelButton = cancel
         doneButton = done
         super.init(
-            orientation: .horizontal, views: [title, templates, cancel, done],
+            orientation: .horizontal, views: [title, cancel, done],
             background: EditorPalette.toolbarBackground, cornerRadius: 12,
             insets: NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 10), spacing: 10, minHeight: 44
         )
-
-        // The first item of a pull-down menu is its title.
-        let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Start from…", action: nil, keyEquivalent: ""))
-        for template in SnapTemplate.allCases {
-            let target = ClosureTarget { [weak self] in self?.onTemplate?(template) }
-            targets.append(target)
-            let item = NSMenuItem(title: template.menuTitle, action: #selector(ClosureTarget.fire), keyEquivalent: "")
-            item.target = target
-            menu.addItem(item)
-        }
-        templates.menu = menu
-        fit()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -212,17 +174,6 @@ final class EditorToolbarView: EditorBarView {
     func setScreenName(_ name: String) {
         titleLabel.stringValue = "Editing: \(name)"
         fit()
-    }
-}
-
-extension SnapTemplate {
-    fileprivate var menuTitle: String {
-        switch self {
-        case .halves: "Halves"
-        case .thirds: "Thirds"
-        case .oneTwoOne: "1 + 2 + 1"
-        case .clear: "Clear"
-        }
     }
 }
 
@@ -262,7 +213,6 @@ final class EditorCanvasView: NSView {
         zoneBar.acrossButton.onPress = { [weak self] in self?.editor?.splitSelected(.across) }
         zoneBar.downButton.onPress = { [weak self] in self?.editor?.splitSelected(.down) }
         zoneBar.mergeButton.onPress = { [weak self] in self?.editor?.mergeSelected() }
-        toolbar.onTemplate = { [weak self] template in self?.editor?.applyTemplate(template) }
         toolbar.cancelButton.onPress = { [weak self] in self?.editor?.cancelFromUI() }
         toolbar.doneButton.onPress = { [weak self] in self?.editor?.doneFromUI() }
     }

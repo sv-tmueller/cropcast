@@ -1,7 +1,7 @@
 import Foundation
 
-/// The "Start from…" layouts of the editor. Picking one replaces the layout
-/// being edited.
+/// Ready-made layouts for the demos and the tests. The editor does not offer
+/// them.
 public enum SnapTemplate: CaseIterable, Sendable {
     /// Two equal columns.
     case halves
