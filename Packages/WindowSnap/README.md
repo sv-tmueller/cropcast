@@ -301,7 +301,7 @@ to the wiring package:
       must not open Settings or quit underneath it).
 - [ ] After Done, the next drag uses the new layout.
 - [ ] A screen with no layout shows no zones.
-- [ ] Clear then Done removes a screen's layout.
+- [ ] Merge until one zone is left, then Done, removes that screen's layout.
 
 ## Conventions
 
