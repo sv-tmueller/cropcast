@@ -461,7 +461,7 @@ com.github.sv-tmueller.cropcast CropCast.snapEnabled` (and `CropCast.snapModifie
       physical screen at once (never on the CropCast virtual display while a
       share runs). Split, merge, drag a line to a third, Done: the next drag
       uses the new layout and a relaunch keeps it.
-- [ ] Esc or Cancel changes nothing, on every screen. "Start from…" > Clear
+- [ ] Esc or Cancel changes nothing, on every screen. Merge until one zone is left,
       then Done removes that screen's layout; Settings lists the screen as "No
       layout yet" and dragging over it shows no zones.
 - [ ] Cmd-, and Cmd-Q do nothing while the editor is open (the app's main menu

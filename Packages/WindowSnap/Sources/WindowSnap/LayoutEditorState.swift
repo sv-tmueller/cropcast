@@ -76,7 +76,7 @@ public enum EditorOutcome: Equatable, Sendable {
 /// it and forward clicks, drags and keys.
 public struct LayoutEditorState: Equatable, Sendable {
     public let screens: [EditorScreen]
-    /// The screen the toolbar is on, which "Start from…" falls back to when
+    /// The screen the toolbar is on, which `applyTemplate` falls back to when
     /// no zone is selected.
     public let toolbarScreenKey: String
     public private(set) var selection: EditorSelection?

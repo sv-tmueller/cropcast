@@ -141,10 +141,8 @@ Run `snap-demo` on a Mac with Accessibility granted:
   1/2; disabled where a half would be under 200 pt) and Merge (disabled for the
   root). Each line has a handle in its middle; dragging it moves the line with
   the 1/2, 1/3, 2/3 detent and the 200 pt floor. One toolbar, centred at the
-  top of the screen under the pointer: "Start from..." (Halves, Thirds,
-  1 + 2 + 1, Clear; it replaces the layout of the selected zone's screen, else
-  the toolbar's screen), Cancel and Done. Return saves, Esc discards, every
-  other key is ignored.
+  top of the screen under the pointer: "Editing: <screen name>", Cancel and
+  Done. Return saves, Esc discards, every other key is ignored.
 - The editor windows are borderless, cover each screen entirely (menu bar
   included) above normal windows, and are created in `init` and only hidden,
   never closed, like the zone overlays. `windowNumbers` lists them for the
@@ -193,7 +191,7 @@ mockup does not give and the code chose.
   buttons Split across / Split down / Merge (white on #3a3a3c).
 - The toolbar is top-centre: a light panel (rgba(245,245,247,0.96), 44 pt
   tall) holding "Editing: <screen name>" (`NSScreen.localizedName`) on the
-  left, then "Start from...", Cancel and Done (filled #2f6fd6, white).
+  left, then Cancel and Done (filled #2f6fd6, white).
 - A hint sits near the bottom-right of the toolbar's screen in white at 75%
   alpha.
 
@@ -270,20 +268,18 @@ Run `snap-editor-demo` on a Mac, ideally with two screens:
 - [ ] A line stops at the line it meets (a T), and handles sit in the middle of
       each line's visible part.
 - [ ] The toolbar is once, at the top of the screen under the pointer (below
-      the menu bar). "Start from..." > Thirds on the selected zone's screen
-      replaces that screen only; with nothing selected it replaces the
-      toolbar's screen.
+      the menu bar).
 - [ ] Done (or Return) prints every screen's layout as JSON; a screen that is
-      one zone prints `null`. "Start from..." > Clear, then Done, prints `null`
-      for that screen.
+      one zone prints `null`. Merge until one zone is left, then Done, prints
+      `null` for that screen.
 - [ ] Cancel (or Esc) prints `null` for the whole result and discards every
       screen's edits.
 - [ ] The editor covers the menu bar and the Dock area; the demo then exits and
       leaves no window on screen.
 - [ ] After Done or Esc the app that was in front (say Safari) is in front
       again and takes keystrokes.
-- [ ] After selecting a zone on screen 2, the first click on Done or
-      "Start from..." on the toolbar's screen works at once.
+- [ ] After selecting a zone on screen 2, the first click on Done on the
+      toolbar's screen works at once.
 - [ ] Second screen: its zones, lines and bars line up with its own frame
       (including a screen left of or above the primary).
 

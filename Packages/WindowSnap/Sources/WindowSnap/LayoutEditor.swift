@@ -8,7 +8,7 @@ import os
 /// screen's layout (a single zone where it has none). Click a zone to select
 /// it; its bar offers Split across, Split down and Merge. Drag a line's
 /// handle to move the line (½ ⅓ ⅔ detents, 200 pt floor). The one toolbar, on
-/// the screen under the pointer, has "Start from…", Cancel and Done. Return
+/// the screen under the pointer, has "Editing: <screen>", Cancel and Done. Return
 /// or Done saves every screen, Esc or Cancel discards every screen, all other
 /// keys are ignored.
 ///
@@ -152,10 +152,6 @@ public final class LayoutEditor {
 
     func mergeSelected() {
         edit { $0.mergeSelected() }
-    }
-
-    func applyTemplate(_ template: SnapTemplate) {
-        edit { $0.applyTemplate(template) }
     }
 
     func doneFromUI() {
